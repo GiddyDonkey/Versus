@@ -42,7 +42,7 @@
 </style>
 <div id="fp">
 <div class="top">
- <div><h1>Finals practice</h1><div class="lab">Dec 15 to 17. Points for right answers on the first try and for focused minutes.</div></div>
+ <div><h1>Finals practice</h1><div class="lab">You get 1 point for each question you get right on the first try.</div></div>
  <div class="row" style="gap:28px">
   <div><div class="big" id="fpPts">…</div><div class="lab">points</div></div>
   <div><div class="big" id="fpMin">…</div><div class="lab">focused minutes today</div></div>
@@ -109,34 +109,33 @@ setInterval(function () {
 document.addEventListener('visibilitychange', function () { if (document.visibilityState !== 'visible') flush(); });
 window.addEventListener('pagehide', flush);
 function nav(cur) {
-  var tabs = [['home', 'Classes'], ['points', 'How points work'], ['parent', 'Parent']];
+  var tabs = [['home', 'Classes'], ['parent', 'Parent']];
   NAV.innerHTML = tabs.map(function (t) { return '<button type="button" aria-pressed="' + (t[0] === cur) + '" data-go="' + t[0] + '">' + t[1] + '</button>'; }).join('');
 }
 NAV.addEventListener('click', function (e) { var b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 function go(v, arg) {
   flush(); run = null; nav(v);
-  ({home: home, points: pointsView, parent: parent, skip: skipView, round: startRound})[v](arg);
+  ({home: home, parent: parent, round: startRound})[v](arg);
 }
 function dateLabel(s) { return new Date(s + 'T12:00:00').toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'}); }
 function home() {
   V.innerHTML = '<p class="small" style="margin-top:16px">Quick reminder: this checker is a computer program, not a person. It only counts what you get right on the first try.</p>' +
     (offline ? '<p class="small" style="color:var(--bad)">Can\'t reach the score server right now. Check the internet connection, then reload.</p>' : '') +
     '<div class="grid">' + BANK.map(function (f) {
-      var m = mastery(f), sk = S.skips[f.id] || [];
+      var m = mastery(f);
       return '<div class="card"><h3>' + esc(f.name) + '</h3><div class="small">Final: ' + dateLabel(f.date) + '</div>' +
-        '<div class="bar"><i style="width:' + m + '%"></i></div><div class="small">' + m + '% of the material right on the latest try' + (sk.length ? ' · ' + sk.length + ' skipped' : '') + '</div>' +
-        '<div class="row" style="margin-top:12px"><button type="button" class="pri" data-round="' + f.id + '">Start a round</button><button type="button" data-skip="' + f.id + '">Skip calls</button></div></div>';
+        '<div class="bar"><i style="width:' + m + '%"></i></div><div class="small">' + m + '% of the material right on the latest try'+ '</div>' +
+        '<div class="row" style="margin-top:12px"><button type="button" class="pri" data-round="' + f.id + '">Start a round</button></div></div>';
     }).join('') + '</div>';
-  V.onclick = function (e) { var r = e.target.closest('[data-round]'), s = e.target.closest('[data-skip]'); if (r) go('round', r.dataset.round); if (s) go('skip', s.dataset.skip); };
+  V.onclick = function (e) { var r = e.target.closest('[data-round]'); if (r) go('round', r.dataset.round); };
 }
 function startRound(fid) {
-  var f = F(fid), sk = S.skips[fid] || [];
-  var pool = f.items.map(function (it, i) { return {it: it, i: i}; }).filter(function (x) { return sk.indexOf(x.it[0]) < 0; });
+  var f = F(fid);
+  var pool = f.items.map(function (it, i) { return {it: it, i: i}; });
   pool.forEach(function (x) { var l = S.last[fid + ':' + x.i]; x.s = (l === undefined ? 2 : l ? 0 : 3) + Math.random() * 1.5; });
   var qs = shuffle(pool.sort(function (a, b) { return b.s - a.s; }).slice(0, 15));
   var k = 0, right = 0;
   V.onclick = null;
-  if (!qs.length) { V.innerHTML = '<p style="margin-top:16px">Every topic is skipped. Change your skip calls first.</p>'; return; }
   run = {fid: fid}; lastAct = Date.now(); wasAway = false;
   function show() {
     if (k >= qs.length) {
@@ -163,9 +162,9 @@ function startRound(fid) {
         S.last[fid + ':' + qi] = ok;
         if (btn) { btn.classList.add(ok ? 'right' : 'wrong'); if (!ok) V.querySelectorAll('[data-o]').forEach(function (x) { if (opts[+x.dataset.o] === r.answer) x.classList.add('right'); }); }
         fb.className = 'fb ' + (ok ? 'ok' : 'no');
-        fb.innerHTML = ok ? 'Right. +3' : 'Not this time. The answer: ' + fmt(r.answer) + '. It will come back in a later round.';
+        fb.innerHTML = ok ? 'Right. +1' : 'Not this time. The answer: ' + fmt(r.answer) + '. It will come back in a later round.';
         var nx = document.getElementById('fpNx'); nx.hidden = false; nx.focus();
-        if (ok) { S.points += 3; head(); }
+        if (ok) { S.points += 1; head(); }
       }).catch(function () { done = false; fb.className = 'fb no'; fb.textContent = 'Couldn\'t reach the score server. Check the internet connection and try again.'; });
     }
     if (type === 'm') V.querySelectorAll('[data-o]').forEach(function (b) { b.onclick = function () { submit(opts[+b.dataset.o], b); }; });
@@ -173,34 +172,6 @@ function startRound(fid) {
     document.getElementById('fpNx').onclick = function () { k++; show(); };
   }
   show();
-}
-function skipView(fid) {
-  var f = F(fid), locked = laToday() >= f.date, sk = (S.skips[fid] || []).slice();
-  function draw(msg) {
-    V.innerHTML = '<div class="card" style="margin-top:16px"><h2>Skip calls: ' + esc(f.name) + '</h2>' +
-      '<p>Think a topic won\'t be on the final? Mark up to 3. Skipped topics leave your practice rounds. When the graded final comes back, each skip that really wasn\'t tested earns <b>+15</b>. Each one that was tested costs <b>−20</b>. Calls lock the morning of the final.</p>' +
-      '<div class="ch">' + Object.keys(f.topics).map(function (t) { return '<button type="button" aria-pressed="' + (sk.indexOf(t) >= 0) + '" data-t="' + t + '"' + (locked ? ' disabled' : '') + '>' + esc(f.topics[t]) + '</button>'; }).join('') + '</div>' +
-      '<p class="small" style="margin-top:10px">' + (msg || (locked ? 'Locked: the final has started.' : sk.length + ' of 3 used.')) + '</p><button type="button" data-home>Back to classes</button></div>';
-  }
-  draw();
-  V.onclick = function (e) {
-    if (e.target.closest('[data-home]')) return go('home');
-    var b = e.target.closest('[data-t]'); if (!b || locked) return;
-    var t = b.dataset.t, at = sk.indexOf(t);
-    if (at >= 0) sk.splice(at, 1); else if (sk.length < 3) sk.push(t); else return draw('You already have 3. Unmark one first.');
-    draw('Saving…');
-    rpc('fp_set_skips', {p_final: fid, p_topics: sk}).then(function (r) {
-      if (r && r.ok) { S.skips[fid] = sk.slice(); draw(); } else { sk = (S.skips[fid] || []).slice(); draw(r && r.error === 'locked' ? 'Locked: the final has started.' : 'That didn\'t save. Try again.'); }
-    }).catch(function () { sk = (S.skips[fid] || []).slice(); draw('Couldn\'t reach the score server.'); });
-  };
-}
-function pointsView() {
-  V.onclick = null;
-  V.innerHTML = '<div class="card" style="margin-top:16px;max-width:640px"><h3>How points work</h3><table><tbody>' +
-    [['Right on the first try', '+3'], ['Each focused minute (this page in front and an answer in the last minute)', '+1'], ['Topic mastered (every question in it right on the latest try, on 2 different days)', '+20'],
-     ['Skip call that was right', '+15'], ['Skip call that was wrong', '−20'], ['Final grade beats your current grade in that class', '+100'], ['Wrong answer', '0, and it comes back later']]
-      .map(function (r) { return '<tr><td>' + r[0] + '</td><td><b>' + r[1] + '</b></td></tr>'; }).join('') +
-    '</tbody></table><p class="small" style="margin-top:10px">Leaving this page pauses the clock and is logged as time away.</p></div>';
 }
 var code = '';
 function parent(msg) {
@@ -223,8 +194,7 @@ function drawParent(r) {
   BANK.forEach(function (f) {
     var tps = r.topics.filter(function (x) { return x.final === f.id; });
     var tot = tps.reduce(function (a, x) { return a + x.n; }, 0), ok = tps.reduce(function (a, x) { return a + x.okn; }, 0);
-    var sk = (r.skips[f.id] || []).map(function (t) { return topic(f.id, t); });
-    lines.push(f.name + ': ' + (tot ? Math.round(100 * ok / tot) : 0) + '% right on latest try' + (sk.length ? '; skipped: ' + sk.join(', ') : ''));
+    lines.push(f.name + ': ' + (tot ? Math.round(100 * ok / tot) : 0) + '% right on latest try');
   });
   var sum = lines.join('\n');
   V.innerHTML = '<h2>Summary</h2><div class="card"><pre id="fpSum" style="white-space:pre-wrap;margin:0;font:14px/1.5 Inter,sans-serif;background:none;border:0;padding:0;color:inherit">' + esc(sum) + '</pre><div class="row" style="margin-top:10px"><button type="button" class="pri" id="fpCp">Copy summary</button><span class="small" id="fpCpm"></span></div></div>' +
@@ -233,20 +203,12 @@ function drawParent(r) {
     '<h2>Topics</h2><div class="grid">' + BANK.map(function (f) {
       return '<div class="card"><h3>' + esc(f.name) + '</h3><table><tbody>' + Object.keys(f.topics).map(function (t) {
         var x = r.topics.filter(function (y) { return y.final === f.id && y.topic === t; })[0] || {n: 0, okn: 0, seen: 0};
-        var skd = (r.skips[f.id] || []).indexOf(t) >= 0, mas = r.mastered.indexOf(f.id + ':' + t) >= 0;
-        return '<tr><td>' + esc(f.topics[t]) + '</td><td>' + x.okn + '/' + x.n + (skd ? ' <span class="pill">skipped</span>' : '') + (mas ? ' <span class="pill">mastered</span>' : '') + '</td></tr>';
+        var mas = r.mastered.indexOf(f.id + ':' + t) >= 0;
+        return '<tr><td>' + esc(f.topics[t]) + '</td><td>' + x.okn + '/' + x.n + (mas ? ' <span class="pill">mastered</span>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
-    }).join('') + '</div>' +
-    '<h2>When graded finals come back</h2><div class="grid">' + BANK.map(function (f) {
-      var sk = r.skips[f.id] || [];
-      return '<div class="card"><h3>' + esc(f.name) + '</h3>' + (sk.map(function (t) { var key = f.id + ':' + t, v = r.settled[key];
-          return '<div class="row" style="margin:6px 0"><span style="flex:1">' + esc(topic(f.id, t)) + '</span>' + (v ? '<span class="pill">' + (v === 'right' ? '+15 not tested' : '−20 was tested') + '</span>' : '<button type="button" data-set="' + key + '" data-v="right">Not tested</button><button type="button" data-set="' + key + '" data-v="wrong">Was tested</button>') + '</div>'; }).join('') || '<p class="small">No skip calls.</p>') +
-        '<div class="row" style="margin-top:8px">' + (r.settled['bonus:' + f.id] ? '<span class="pill">+100 grade bonus given</span>' : '<button type="button" data-set="bonus:' + f.id + '" data-v="bonus">Final beat current grade: +100</button>') + '</div></div>';
     }).join('') + '</div>';
   document.getElementById('fpCp').onclick = function () { var el = document.getElementById('fpCpm');
     (navigator.clipboard ? navigator.clipboard.writeText(sum) : Promise.reject()).then(function () { el.textContent = 'Copied.'; }, function () { el.textContent = 'Copy didn\'t work here. Select the text above instead.'; }); };
-  V.onclick = function (e) { var b = e.target.closest('[data-set]'); if (!b) return; b.disabled = true;
-    rpc('fp_settle', {p_code: code, p_key: b.dataset.set, p_value: b.dataset.v}).then(function () { parent(); refresh(); }).catch(function () { b.disabled = false; }); };
 }
 rpc('fp_bank').then(function (b) { BANK = b; nav('home'); home(); return refresh(); }).then(function () { if (!run) home(); })
   .catch(function () { V.innerHTML = '<p style="margin-top:16px">Can\'t reach the practice server. Check the internet connection, then reload this page.</p>'; });
