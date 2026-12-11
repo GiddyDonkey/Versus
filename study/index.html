@@ -236,7 +236,7 @@ function ask(opts) {
       var ok = !!r.ok;
       document.getElementById('fpAct').hidden = true;
       S.last[f.id + ':' + opts.i] = [ok, S.today || laToday(), sure];
-      if (type === 'm') V.querySelectorAll('[data-o]').forEach(function (x) { var v = choices[+x.dataset.o]; if (v === r.answer) x.classList.add('right'); else if (v === val && !ok) x.classList.add('wrong'); });
+      if (type === 'm') V.querySelectorAll('[data-o]').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); var v = choices[+x.dataset.o]; if (v === r.answer) x.classList.add('right'); else if (v === val && !ok) x.classList.add('wrong'); });
       fb.className = 'fb ' + (ok ? 'ok' : 'no');
       if (opts.mode === 'final') fb.innerHTML = ok ? 'Right.' : 'Not this time. The answer: ' + fmt(cap(r.answer)) + '.';
       else if (ok && sure) fb.innerHTML = 'Right. +1';
