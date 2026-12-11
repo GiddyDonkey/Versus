@@ -39,6 +39,7 @@
 #fp .pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;border:1px solid var(--line)}
 #fp .away{background:var(--bad);color:#fff;padding:10px 14px;border-radius:10px;font-weight:600;display:none;margin:16px 0 0}
 #fp sup{font-size:.7em}
+#fp [hidden]{display:none!important}
 #fp .next{margin-top:12px;border:2px solid var(--hot)}
 #fp .ch button[aria-pressed=true]{background:#ffe3ee;color:var(--ink);border:2px solid var(--hot)}
 </style>
@@ -70,6 +71,7 @@ function fmt(s) { return esc(s).replace(/\^\{([^}]*)\}/g, '<sup>$1</sup>').repla
 function norm(s) { return String(s).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\b(the|a|an)\b/g, ' ').replace(/\s+/g, ' ').trim(); }
 function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 function laToday() { return new Date().toLocaleDateString('en-CA', {timeZone: 'America/Los_Angeles'}); }
+function cap(s) { s = String(s); return s === s.toLowerCase() ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
 function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 var V = document.getElementById('fpView'), NAV = document.getElementById('fpNav');
 var S = {points: 0, bonus_points: 0, bonus_avail: 0, today_sure: 0, streak: 0, today_active: 0, last: {}, topics: [], pf: {}};
@@ -92,7 +94,7 @@ function weakest(f, n) {
     .sort(function (a, b) { return (a.s.mastered - b.s.mastered) || (b.s.due - a.s.due) || (a.s.prog - b.s.prog) || (b.s.misses - a.s.misses) || String(a.s.last_day || '').localeCompare(String(b.s.last_day || '')); })
     .slice(0, n).map(function (x) { return x.t; });
 }
-function names(f, ts) { var a = ts.map(function (t) { return f.topics[t]; }); return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || ''; }
+function names(f, ts) { var a = ts.map(function (t) { return f.topics[t]; }); return a.join(' plus '); }
 // ---- question picking ----
 function last(fid, i) { return S.last[fid + ':' + i]; }
 function freshness(fid, i) {
@@ -236,10 +238,10 @@ function ask(opts) {
       S.last[f.id + ':' + opts.i] = [ok, S.today || laToday(), sure];
       if (type === 'm') V.querySelectorAll('[data-o]').forEach(function (x) { var v = choices[+x.dataset.o]; if (v === r.answer) x.classList.add('right'); else if (v === val && !ok) x.classList.add('wrong'); });
       fb.className = 'fb ' + (ok ? 'ok' : 'no');
-      if (opts.mode === 'final') fb.innerHTML = ok ? 'Right.' : 'Not this time. The answer: ' + fmt(r.answer) + '.';
+      if (opts.mode === 'final') fb.innerHTML = ok ? 'Right.' : 'Not this time. The answer: ' + fmt(cap(r.answer)) + '.';
       else if (ok && sure) fb.innerHTML = 'Right. +1';
       else if (ok) fb.innerHTML = 'Right, but guesses earn no points and don\'t build the topic. You\'ll see this topic again.';
-      else fb.innerHTML = 'Not this time. The answer: ' + fmt(r.answer) + '. A different question on this topic is coming.';
+      else fb.innerHTML = 'Not this time. The answer: ' + fmt(cap(r.answer)) + '. A different question on this topic is coming.';
       if (ok && sure) { S.points += 1; S.today_sure += 1; head(); }
       var nx = document.getElementById('fpNx'); nx.hidden = false; nx.focus();
       opts.onDone(ok, sure);
