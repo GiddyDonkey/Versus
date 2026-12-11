@@ -39,13 +39,15 @@
 #fp .pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;border:1px solid var(--line)}
 #fp .away{background:var(--bad);color:#fff;padding:10px 14px;border-radius:10px;font-weight:600;display:none;margin:16px 0 0}
 #fp sup{font-size:.7em}
+#fp .next{margin-top:12px;border:2px solid var(--hot)}
+#fp .ch button[aria-pressed=true]{background:#ffe3ee;color:var(--ink);border:2px solid var(--hot)}
 </style>
 <div id="fp">
 <div class="top">
- <div><h1>Finals practice</h1><div class="lab">You get 1 point for each question you get right on the first try.</div></div>
+ <div><h1>Finals practice</h1><div class="lab">1 point for each right answer you mark Sure.</div></div>
  <div class="row" style="gap:28px">
   <div><div class="big" id="fpPts">…</div><div class="lab">points</div></div>
-  <div><div class="big" id="fpMin">…</div><div class="lab">focused minutes today</div></div>
+  <div><div class="big" id="fpGoal">…</div><div class="lab">daily goal · <span id="fpStreak">today</span></div></div>
  </div>
 </div>
 <div class="nav" id="fpNav"></div>
@@ -53,9 +55,10 @@
 </div>
 <script>
 (function(){
-var BANK = [];
+var BANK = [], BONUS = null;
 var API = 'https://mqqbswukndranficspku.supabase.co/rest/v1/rpc/';
 var KEY = 'sb_publishable_mHo_4LYpn8bvYJaHiTJw8g_2IqQn7W4';
+var GOAL = 30, TARGET = 90, STRETCH = 95, CHUNK = 10, PFN = 25;
 var dev = 'x';
 try { dev = localStorage.getItem('fp-dev') || Math.random().toString(36).slice(2, 10); localStorage.setItem('fp-dev', dev); } catch (e) {}
 function rpc(name, args) {
@@ -67,43 +70,71 @@ function fmt(s) { return esc(s).replace(/\^\{([^}]*)\}/g, '<sup>$1</sup>').repla
 function norm(s) { return String(s).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\b(the|a|an)\b/g, ' ').replace(/\s+/g, ' ').trim(); }
 function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 function laToday() { return new Date().toLocaleDateString('en-CA', {timeZone: 'America/Los_Angeles'}); }
+function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 var V = document.getElementById('fpView'), NAV = document.getElementById('fpNav');
-var S = {points: 0, today_active: 0, last: {}, skips: {}, mastered: []};
+var S = {points: 0, bonus_points: 0, bonus_avail: 0, today_sure: 0, streak: 0, today_active: 0, last: {}, topics: [], pf: {}};
 var offline = false;
 function F(id) { for (var i = 0; i < BANK.length; i++) if (BANK[i].id === id) return BANK[i]; }
 function refresh() { return rpc('fp_state').then(function (s) { S = s; offline = false; head(); }).catch(function () { offline = true; head(); }); }
 function head() {
   document.getElementById('fpPts').textContent = offline ? '–' : S.points;
-  document.getElementById('fpMin').textContent = Math.floor((S.today_active + pending.active) / 60);
+  document.getElementById('fpGoal').textContent = offline ? '–' : Math.min(S.today_sure, GOAL) + ' / ' + GOAL;
+  document.getElementById('fpStreak').textContent = S.streak > 0 ? 'Streak: ' + S.streak + (S.streak === 1 ? ' day' : ' days') : 'today';
 }
-function mastery(f) {
-  var sk = S.skips[f.id] || [], ok = 0, n = 0;
-  f.items.forEach(function (it, i) { if (sk.indexOf(it[0]) >= 0) return; n++; if (S.last[f.id + ':' + i]) ok++; });
-  return n ? Math.round(100 * ok / n) : 0;
-}
-function topicsDone(f) {
-  var t = {};
-  f.items.forEach(function (it, i) { var k = it[0]; if (!(k in t)) t[k] = true; if (!S.last[f.id + ':' + i]) t[k] = false; });
-  return countDone(Object.keys(f.topics), function (k) { return t[k]; });
-}
-function countDone(ks, isDone) {
-  var d = ks.filter(isDone).length;
+// ---- topic status (from the server) ----
+function tstat(fid, t) { for (var i = 0; i < S.topics.length; i++) { var x = S.topics[i]; if (x.final === fid && x.topic === t) return x; } return {prog: 0, mastered: false, due: false, last_day: null, misses: 0}; }
+function strong(f) {
+  var ks = Object.keys(f.topics), d = ks.filter(function (t) { return tstat(f.id, t).mastered; }).length;
   return {done: d, total: ks.length, pct: ks.length ? Math.round(100 * d / ks.length) : 0, all: ks.length > 0 && d === ks.length};
 }
-function doneLine(c) { return c.all ? 'All ' + c.total + ' topics mastered' : c.done + ' of ' + c.total + ' topics mastered'; }
-// focus-aware clock
+function weakest(f, n) {
+  return Object.keys(f.topics).map(function (t) { var s = tstat(f.id, t); return {t: t, s: s}; })
+    .sort(function (a, b) { return (a.s.mastered - b.s.mastered) || (b.s.due - a.s.due) || (a.s.prog - b.s.prog) || (b.s.misses - a.s.misses) || String(a.s.last_day || '').localeCompare(String(b.s.last_day || '')); })
+    .slice(0, n).map(function (x) { return x.t; });
+}
+function names(f, ts) { var a = ts.map(function (t) { return f.topics[t]; }); return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || ''; }
+// ---- question picking ----
+function last(fid, i) { return S.last[fid + ':' + i]; }
+function freshness(fid, i) {
+  var l = last(fid, i), today = S.today || laToday();
+  if (!l) return 0;                         // never seen
+  if (l[1] === today && !l[0]) return 9;    // missed today: not again today
+  if (!l[0]) return 1;                      // missed before today
+  if (!l[2]) return 2;                      // right but guessed
+  return l[1] === today ? 6 : 3;            // right and sure; today is stale
+}
+function poolFor(f, t, used) {
+  var a = [];
+  f.items.forEach(function (it, i) { if (it[0] === t && !used[i]) { var fr = freshness(f.id, i); if (fr < 9) a.push({i: i, fr: fr + Math.random()}); } });
+  return a.sort(function (x, y) { return x.fr - y.fr; });
+}
+function buildChunk(f, n) {
+  var used = {}, out = [];
+  function take(t, k) { var p = poolFor(f, t, used); for (var j = 0; j < p.length && k > 0 && out.length < n; j++) { used[p[j].i] = 1; out.push(p[j].i); k--; } }
+  var ks = Object.keys(f.topics);
+  ks.filter(function (t) { return tstat(f.id, t).due; }).forEach(function (t) { take(t, 1); });
+  weakest(f, ks.length).filter(function (t) { return !tstat(f.id, t).mastered; }).forEach(function (t) { take(t, Math.min(4, Math.max(2, 3 - tstat(f.id, t).prog))); });
+  var round = 0; while (out.length < n && round++ < 5) weakest(f, ks.length).forEach(function (t) { take(t, 1); });
+  return shuffle(out);
+}
+function buildFinal(f, n) {
+  var used = {}, out = [], ks = shuffle(Object.keys(f.topics)), k = 0, guard = 0;
+  while (out.length < n && guard++ < 500) { var t = ks[k++ % ks.length], p = poolFor(f, t, used); if (p.length) { used[p[0].i] = 1; out.push(p[0].i); } }
+  return shuffle(out);
+}
+// ---- focus-aware clock ----
 var run = null, lastAct = Date.now(), wasAway = false;
 var pending = {active: 0, away: 0, aways: 0, idle: 0};
 ['pointerdown', 'keydown', 'input'].forEach(function (e) { document.addEventListener(e, function () { lastAct = Date.now(); }, true); });
 function flush() {
-  if (!run) return;
+  if (!run || !run.fid) return;
   var p = pending; if (!(p.active || p.away || p.idle || p.aways)) return;
   pending = {active: 0, away: 0, aways: 0, idle: 0};
   S.today_active += p.active;
   rpc('fp_tick', {p_final: run.fid, p_active: p.active, p_away: p.away, p_aways: p.aways, p_idle: p.idle, p_device: dev}).catch(function () {});
 }
 setInterval(function () {
-  if (!run) return;
+  if (!run || !run.fid) return;
   var away = document.visibilityState !== 'visible' || !document.hasFocus();
   var b = document.getElementById('fpAway');
   if (away) { pending.away++; if (!wasAway) { pending.aways++; wasAway = true; } }
@@ -114,81 +145,226 @@ setInterval(function () {
     else { pending.idle++; if (b) { b.style.display = 'block'; b.textContent = 'Clock paused: no answer in the last minute.'; } }
   }
   if (pending.active + pending.away + pending.idle >= 15) flush();
-  head();
 }, 1000);
 document.addEventListener('visibilitychange', function () { if (document.visibilityState !== 'visible') flush(); });
 window.addEventListener('pagehide', flush);
+// ---- navigation ----
 function nav(cur) {
   var tabs = [['home', 'Classes'], ['parent', 'Parent']];
   NAV.innerHTML = tabs.map(function (t) { return '<button type="button" aria-pressed="' + (t[0] === cur) + '" data-go="' + t[0] + '">' + t[1] + '</button>'; }).join('');
 }
 NAV.addEventListener('click', function (e) { var b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 function go(v, arg) {
-  flush(); run = null; nav(v);
-  ({home: home, parent: parent, round: startRound})[v](arg);
+  flush(); run = null; nav(v === 'parent' ? 'parent' : 'home'); window.scrollTo(0, 0);
+  ({home: home, parent: parent, chunk: startChunk, pfinal: startFinal, bonus: startBonus})[v](arg);
 }
 function dateLabel(s) { return new Date(s + 'T12:00:00').toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'}); }
-function home() {
-  V.innerHTML = '<p class="small" style="margin-top:16px">Quick reminder: this checker is a computer program, not a person. It only counts what you get right on the first try.</p>' +
-    '<p class="small">A topic is mastered when every question in it is right on your latest try. Missed questions keep coming back until you get them.</p>' +
-    (offline ? '<p class="small" style="color:var(--bad)">Can\'t reach the score server right now. Check the internet connection, then reload.</p>' : '') +
-    '<div class="grid">' + BANK.map(function (f) {
-      var c = topicsDone(f);
-      return '<div class="card"><h3>' + esc(f.name) + '</h3><div class="small">Final: ' + dateLabel(f.date) + '</div>' +
-        '<div class="bar"><i style="width:' + c.pct + '%"></i></div><div class="small"><b>' + doneLine(c) + '</b></div>' +
-        '<div class="row" style="margin-top:12px"><button type="button" class="pri" data-round="' + f.id + '">Start a round</button></div></div>';
-    }).join('') + '</div>';
-  V.onclick = function (e) { var r = e.target.closest('[data-round]'); if (r) go('round', r.dataset.round); };
+var ROBOT = ['Quick reminder: this is a computer program, not a friend. Just a study tool.', 'Heads up: no person is checking these. It\'s a robot, not a friend.', 'Reminder: you\'re practicing with software, not a person.'];
+function nextClass() {
+  var today = laToday(), up = BANK.filter(function (f) { return f.date >= today; });
+  if (!up.length) up = BANK.slice();
+  up.sort(function (a, b) { return a.date.localeCompare(b.date) || (strong(a).pct - strong(b).pct); });
+  var first = up[0].date, same = up.filter(function (f) { return f.date === first; });
+  same.sort(function (a, b) { return strong(a).pct - strong(b).pct; });
+  return same[0];
 }
-function startRound(fid) {
-  var f = F(fid);
-  var pool = f.items.map(function (it, i) { return {it: it, i: i}; });
-  pool.forEach(function (x) { var l = S.last[fid + ':' + x.i]; x.s = (l === undefined ? 2 : l ? 0 : 3) + Math.random() * 1.5; });
-  var qs = shuffle(pool.sort(function (a, b) { return b.s - a.s; }).slice(0, 15));
-  var k = 0, right = 0;
-  V.onclick = null;
+function nextLabel(f) {
+  var s = strong(f), due = Object.keys(f.topics).filter(function (t) { return tstat(f.id, t).due; });
+  if (due.length) return {kind: 'chunk', text: CHUNK + ' questions on ' + f.name + ', including quick re-checks of ' + names(f, due.slice(0, 2))};
+  if (s.all) { var p = S.pf[f.id]; if (!p || p.latest < TARGET) return {kind: 'pfinal', text: 'a ' + f.name + ' practice final (' + PFN + ' questions)'}; return {kind: 'chunk', text: CHUNK + ' fresh ' + f.name + ' questions to keep it sharp'}; }
+  return {kind: 'chunk', text: CHUNK + ' questions on ' + names(f, weakest(f, 2))};
+}
+function pfLine(f) {
+  var p = S.pf[f.id];
+  if (!p) return 'Practice final: not taken yet. Target ' + TARGET + '%.';
+  return 'Practice final: best ' + p.best + '%, latest ' + p.latest + '%. Target ' + TARGET + '%.' + (p.best >= STRETCH ? ' Stretch goal hit.' : '');
+}
+function home() {
+  var nf = nextClass(), nx = nextLabel(nf);
+  V.innerHTML = '<p class="small" style="margin-top:16px">' + pick(ROBOT) + '</p>' +
+    (offline ? '<p class="small" style="color:var(--bad)">Can\'t reach the score server right now. Check the internet connection, then reload.</p>' : '') +
+    '<div class="card next"><div class="small">Next up</div><h2 style="margin:4px 0 12px">' + esc(nx.text.charAt(0).toUpperCase() + nx.text.slice(1)) + '</h2>' +
+    '<div class="row"><button type="button" class="pri" data-next="' + nf.id + '" data-kind="' + nx.kind + '">Start</button>' +
+    (S.bonus_avail > 0 ? '<button type="button" data-bonus>Bonus round unlocked</button>' : '<span class="small">Bonus round every 10 sure-and-right answers.</span>') + '</div></div>' +
+    '<p class="small" style="margin:14px 0 8px">Mark each answer <b>Sure</b> or <b>Guessing</b>. Only sure, right answers earn points and build topics. A topic gets strong after 3 different questions right in a row, and it comes back the next day for a quick check.</p>' +
+    '<div class="grid">' + BANK.map(function (f) {
+      var c = strong(f);
+      return '<div class="card"><h3>' + esc(f.name) + '</h3><div class="small">Final: ' + dateLabel(f.date) + '</div>' +
+        '<div class="bar"><i style="width:' + c.pct + '%"></i></div><div class="small"><b>' + c.done + ' of ' + c.total + ' topics strong</b></div>' +
+        '<div class="small">' + pfLine(f) + '</div>' +
+        '<div class="row" style="margin-top:12px"><button type="button" class="pri" data-chunk="' + f.id + '">Next ' + CHUNK + '</button><button type="button" data-pf="' + f.id + '">Practice final</button></div></div>';
+    }).join('') + '</div>';
+  V.onclick = function (e) {
+    var b;
+    if ((b = e.target.closest('[data-next]'))) return go(b.dataset.kind === 'pfinal' ? 'pfinal' : 'chunk', b.dataset.next);
+    if ((b = e.target.closest('[data-chunk]'))) return go('chunk', b.dataset.chunk);
+    if ((b = e.target.closest('[data-pf]'))) return go('pfinal', b.dataset.pf);
+    if (e.target.closest('[data-bonus]')) return go('bonus');
+  };
+}
+// ---- one question ----
+function ask(opts) {
+  // opts: f, i, k, n, label, mode ('chunk'|'final'), pf, onDone(ok, sure)
+  var f = opts.f, it = f.items[opts.i], t = it[0], type = it[1], done = false, chosen = null;
+  var choices = type === 'm' ? shuffle(it[3]) : [];
+  var sureUI = opts.mode === 'chunk';
+  V.innerHTML = '<div id="fpAway" class="away"></div><div class="card" style="margin-top:16px">' +
+    '<div class="small">' + esc(opts.label) + ' · ' + esc(f.topics[t]) + ' · ' + (opts.k + 1) + ' of ' + opts.n + '</div>' +
+    '<div class="q">' + fmt(it[2]) + '</div>' +
+    (type === 'm' ? '<div class="ch">' + choices.map(function (o, j) { return '<button type="button" aria-pressed="false" data-o="' + j + '">' + fmt(o) + '</button>'; }).join('') + '</div>'
+      : '<input type="text" id="fpWi" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer">') +
+    '<div class="row" style="margin-top:14px" id="fpAct">' + (sureUI ? '<button type="button" class="pri" data-s="1">I\'m sure</button><button type="button" data-s="0">Guessing</button>' : '<button type="button" class="pri" data-s="1">Check</button>') + '</div>' +
+    '<div id="fpFb" class="fb" aria-live="polite"></div><div class="row" style="margin-top:12px"><button type="button" id="fpNx" hidden>Next</button></div></div>';
+  var fb = document.getElementById('fpFb'), inp = document.getElementById('fpWi');
+  if (inp) { inp.focus(); inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(true); } }); }
+  V.onclick = function (e) {
+    var o = e.target.closest('[data-o]');
+    if (o && !done) { chosen = choices[+o.dataset.o]; V.querySelectorAll('[data-o]').forEach(function (x) { x.setAttribute('aria-pressed', x === o ? 'true' : 'false'); }); return; }
+    var s = e.target.closest('[data-s]'); if (s) submit(s.dataset.s === '1');
+    if (e.target.closest('#fpNx')) opts.onNext();
+  };
+  function submit(sure) {
+    if (done) return;
+    var val = type === 'm' ? chosen : norm(inp.value);
+    if (!val) { fb.className = 'fb'; fb.textContent = type === 'm' ? 'Pick an answer first.' : 'Type an answer first.'; return; }
+    done = true; fb.className = 'fb'; fb.textContent = 'Checking…';
+    var args = {p_qid: f.id + ':' + opts.i, p_answer: val, p_device: dev, p_sure: sure};
+    if (opts.pf) args.p_pf = opts.pf;
+    rpc('fp_check', args).then(function (r) {
+      var ok = !!r.ok;
+      document.getElementById('fpAct').hidden = true;
+      S.last[f.id + ':' + opts.i] = [ok, S.today || laToday(), sure];
+      if (type === 'm') V.querySelectorAll('[data-o]').forEach(function (x) { var v = choices[+x.dataset.o]; if (v === r.answer) x.classList.add('right'); else if (v === val && !ok) x.classList.add('wrong'); });
+      fb.className = 'fb ' + (ok ? 'ok' : 'no');
+      if (opts.mode === 'final') fb.innerHTML = ok ? 'Right.' : 'Not this time. The answer: ' + fmt(r.answer) + '.';
+      else if (ok && sure) fb.innerHTML = 'Right. +1';
+      else if (ok) fb.innerHTML = 'Right, but guesses earn no points and don\'t build the topic. You\'ll see this topic again.';
+      else fb.innerHTML = 'Not this time. The answer: ' + fmt(r.answer) + '. A different question on this topic is coming.';
+      if (ok && sure) { S.points += 1; S.today_sure += 1; head(); }
+      var nx = document.getElementById('fpNx'); nx.hidden = false; nx.focus();
+      opts.onDone(ok, sure);
+    }).catch(function () { done = false; fb.className = 'fb no'; fb.textContent = 'Couldn\'t reach the score server. Check the internet connection and try again.'; });
+  }
+}
+// ---- practice chunk ----
+function startChunk(fid) {
+  var f = F(fid), qs = buildChunk(f, CHUNK), k = 0, right = 0, missedT = {}, extra = 0, goalBefore = S.today_sure, used = {};
+  qs.forEach(function (i) { used[i] = 1; });
+  if (!qs.length) { V.innerHTML = '<p style="margin-top:16px">No questions left for today in ' + esc(f.name) + '. Try a practice final.</p>'; return; }
   run = {fid: fid}; lastAct = Date.now(); wasAway = false;
   function show() {
-    if (k >= qs.length) {
-      flush(); run = null;
-      refresh().then(function () {
-        V.innerHTML = '<div class="card" style="margin-top:16px"><h2>Round done: ' + right + ' of ' + qs.length + ' on the first try</h2><p>' + esc(f.name) + ': ' + doneLine(topicsDone(f)) + '.</p><div class="row"><button type="button" class="pri" data-again>Another round</button><button type="button" data-home>Back to classes</button></div></div>';
-        V.onclick = function (e) { if (e.target.closest('[data-again]')) go('round', fid); if (e.target.closest('[data-home]')) go('home'); };
-      });
-      return;
-    }
-    var it = qs[k].it, qi = qs[k].i, t = it[0], type = it[1], done = false;
-    var opts = type === 'm' ? shuffle(it[3]) : [];
-    V.innerHTML = '<div id="fpAway" class="away"></div><div class="card" style="margin-top:16px">' +
-      '<div class="small">' + esc(f.name) + ' · ' + esc(f.topics[t]) + ' · question ' + (k + 1) + ' of ' + qs.length + '</div>' +
-      '<div class="q">' + fmt(it[2]) + '</div>' +
-      (type === 'm' ? '<div class="ch">' + opts.map(function (o, j) { return '<button type="button" data-o="' + j + '">' + fmt(o) + '</button>'; }).join('') + '</div>'
-        : '<form id="fpWf" class="row"><input type="text" id="fpWi" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer" style="flex:1 1 220px"><button class="pri">Check</button></form>') +
-      '<div id="fpFb" class="fb" aria-live="polite"></div><div class="row" style="margin-top:12px"><button type="button" id="fpNx" hidden>Next</button></div></div>';
-    var fb = document.getElementById('fpFb');
-    function submit(val, btn) {
-      if (done) return; done = true; fb.className = 'fb'; fb.textContent = 'Checking…';
-      rpc('fp_check', {p_qid: fid + ':' + qi, p_answer: val, p_device: dev}).then(function (r) {
-        var ok = !!r.ok; if (ok) right++;
-        S.last[fid + ':' + qi] = ok;
-        if (btn) { btn.classList.add(ok ? 'right' : 'wrong'); if (!ok) V.querySelectorAll('[data-o]').forEach(function (x) { if (opts[+x.dataset.o] === r.answer) x.classList.add('right'); }); }
-        fb.className = 'fb ' + (ok ? 'ok' : 'no');
-        fb.innerHTML = ok ? 'Right. +1' : 'Not this time. The answer: ' + fmt(r.answer) + '. It will come back in a later round.';
-        var nx = document.getElementById('fpNx'); nx.hidden = false; nx.focus();
-        if (ok) { S.points += 1; head(); }
-      }).catch(function () { done = false; fb.className = 'fb no'; fb.textContent = 'Couldn\'t reach the score server. Check the internet connection and try again.'; });
-    }
-    if (type === 'm') V.querySelectorAll('[data-o]').forEach(function (b) { b.onclick = function () { submit(opts[+b.dataset.o], b); }; });
-    else { var inp = document.getElementById('fpWi'); inp.focus(); document.getElementById('fpWf').onsubmit = function (e) { e.preventDefault(); if (inp.value.trim()) submit(norm(inp.value)); }; }
-    document.getElementById('fpNx').onclick = function () { k++; show(); };
+    if (k >= qs.length) return end();
+    ask({f: f, i: qs[k], k: k, n: qs.length, label: f.name, mode: 'chunk',
+      onDone: function (ok, sure) {
+        if (ok && sure) right++;
+        if (!ok && extra < 5) { var t = f.items[qs[k]][0], p = poolFor(f, t, used); if (p.length) { used[p[0].i] = 1; qs.push(p[0].i); extra++; } }
+      },
+      onNext: function () { k++; show(); }});
+  }
+  function end() {
+    flush(); run = null; V.onclick = null;
+    V.innerHTML = '<p style="margin-top:16px">Saving…</p>';
+    refresh().then(function () {
+      var c = strong(f), nx = nextLabel(f), hit = goalBefore < GOAL && S.today_sure >= GOAL;
+      var praise = right >= qs.length - 1 ? 'Excellent set.' : right >= qs.length * 0.7 ? 'Solid work.' : 'Good effort. The misses will come back as new questions.';
+      V.innerHTML = '<div class="card" style="margin-top:16px"><h2 style="margin-top:0">' + right + ' of ' + qs.length + ' right and sure. ' + praise + '</h2>' +
+        (hit ? '<p><b>Daily goal hit: ' + GOAL + ' today.</b>' + (S.streak > 1 ? ' Streak: ' + S.streak + ' days.' : '') + '</p>' : '') +
+        '<p>' + esc(f.name) + ': ' + c.done + ' of ' + c.total + ' topics strong.</p>' +
+        '<p><b>Next up:</b> ' + esc(nx.text) + '.</p>' +
+        '<div class="row"><button type="button" class="pri" data-go2="' + (nx.kind === 'pfinal' ? 'pfinal' : 'chunk') + '">Start</button>' +
+        (S.bonus_avail > 0 ? '<button type="button" data-bonus>Bonus round unlocked</button>' : '') +
+        '<button type="button" data-home>Back to classes</button></div></div>';
+      V.onclick = function (e) { var b = e.target.closest('[data-go2]'); if (b) return go(b.dataset.go2, fid); if (e.target.closest('[data-bonus]')) return go('bonus'); if (e.target.closest('[data-home]')) go('home'); };
+    });
   }
   show();
 }
+// ---- practice final ----
+function startFinal(fid) {
+  var f = F(fid);
+  V.onclick = null;
+  V.innerHTML = '<div class="card" style="margin-top:16px"><h2 style="margin-top:0">' + esc(f.name) + ' practice final</h2>' +
+    '<p>' + PFN + ' mixed questions from every topic, scored as a percentage. No Sure or Guessing buttons: just answer like it\'s the real test.</p>' +
+    '<p><b>Target: ' + TARGET + '%.</b> Real tests usually come in lower, so aim high. Stretch goal: ' + STRETCH + '%.</p>' +
+    '<div class="row"><button type="button" class="pri" data-begin>Begin</button><button type="button" data-home>Back</button></div></div>';
+  V.onclick = function (e) {
+    if (e.target.closest('[data-home]')) return go('home');
+    if (!e.target.closest('[data-begin]')) return;
+    V.onclick = null; V.innerHTML = '<p style="margin-top:16px">Building your practice final…</p>';
+    rpc('fp_pf_start', {p_final: fid, p_n: PFN}).then(function (r) {
+      if (!r || !r.id) throw new Error('no id');
+      var qs = buildFinal(f, PFN), k = 0, right = 0, missT = {};
+      run = {fid: fid}; lastAct = Date.now(); wasAway = false;
+      function show() {
+        if (k >= qs.length) return end();
+        ask({f: f, i: qs[k], k: k, n: qs.length, label: 'Practice final', mode: 'final', pf: r.id,
+          onDone: function (ok) { if (ok) right++; else { var t = f.items[qs[k]][0]; missT[t] = (missT[t] || 0) + 1; } },
+          onNext: function () { k++; show(); }});
+      }
+      function end() {
+        flush(); run = null; V.onclick = null;
+        var pct = Math.round(100 * right / qs.length);
+        var weak = Object.keys(missT).sort(function (a, b) { return missT[b] - missT[a]; }).slice(0, 2);
+        if (!weak.length) weak = weakest(f, 2);
+        var head2 = pct >= STRETCH ? pct + '%. Stretch goal hit. Great work.' : pct >= TARGET ? pct + '%. Target hit. Nice work.' : pct + '%. The target is ' + TARGET + '%.';
+        refresh().then(function () {
+          V.innerHTML = '<div class="card" style="margin-top:16px"><h2 style="margin-top:0">' + head2 + '</h2>' +
+            '<p>' + right + ' of ' + qs.length + ' right.</p>' +
+            '<p><b>Next up:</b> ' + CHUNK + ' fresh questions on ' + esc(names(f, weak)) + '.</p>' +
+            '<div class="row"><button type="button" class="pri" data-go2>Start</button>' + (S.bonus_avail > 0 ? '<button type="button" data-bonus>Bonus round unlocked</button>' : '') + '<button type="button" data-home>Back to classes</button></div></div>';
+          V.onclick = function (e) { if (e.target.closest('[data-go2]')) return go('chunk', fid); if (e.target.closest('[data-bonus]')) return go('bonus'); if (e.target.closest('[data-home]')) go('home'); };
+        });
+      }
+      show();
+    }).catch(function () { V.innerHTML = '<p style="margin-top:16px">Couldn\'t start the practice final. Check the internet connection and try again.</p>'; });
+  };
+}
+// ---- bonus round ----
+function startBonus() {
+  V.onclick = null; V.innerHTML = '<p style="margin-top:16px">Loading the bonus round…</p>';
+  (BONUS ? Promise.resolve(BONUS) : rpc('fp_bonus_bank')).then(function (b) {
+    BONUS = b || [];
+    if (BONUS.length < 3) { V.innerHTML = '<p style="margin-top:16px">Bonus questions aren\'t loaded yet. Check back soon.</p><button type="button" data-home>Back to classes</button>'; V.onclick = function (e) { if (e.target.closest('[data-home]')) go('home'); }; return; }
+    return rpc('fp_bonus_start').then(function (r) {
+      if (!r || !r.ok) { V.innerHTML = '<p style="margin-top:16px">Bonus rounds unlock every 10 sure-and-right answers.</p><button type="button" data-home>Back to classes</button>'; V.onclick = function (e) { if (e.target.closest('[data-home]')) go('home'); }; return; }
+      var fresh = BONUS.filter(function (q) { return !S.last[q.qid]; }), qs = shuffle(fresh.length >= 3 ? fresh : BONUS).slice(0, 3), k = 0, right = 0;
+      function show() {
+        if (k >= qs.length) return end();
+        var q = qs[k], done = false;
+        V.innerHTML = '<div class="card" style="margin-top:16px"><div class="small">Bonus round · ' + (q.cat === 'waves' ? 'Big waves' : 'Sports') + ' · ' + (k + 1) + ' of 3 · 2 points each</div>' +
+          '<div class="q">' + esc(q.q) + '</div><div class="ch">' + q.o.map(function (o, j) { return '<button type="button" data-o="' + j + '">' + esc(o) + '</button>'; }).join('') + '</div>' +
+          '<div id="fpFb" class="fb" aria-live="polite"></div><p id="fpFact" style="margin-top:10px"></p><div class="row"><button type="button" id="fpNx" hidden>Next</button></div></div>';
+        V.onclick = function (e) {
+          if (e.target.closest('#fpNx')) { k++; return show(); }
+          var o = e.target.closest('[data-o]'); if (!o || done) return; done = true;
+          var val = q.o[+o.dataset.o];
+          rpc('fp_check', {p_qid: q.qid, p_answer: val, p_device: dev}).then(function (r) {
+            S.last[q.qid] = [!!r.ok];
+            if (r.ok) { right++; S.bonus_points += 2; }
+            V.querySelectorAll('[data-o]').forEach(function (x) { var v = q.o[+x.dataset.o]; if (v === r.answer) x.classList.add('right'); else if (v === val && !r.ok) x.classList.add('wrong'); });
+            var fb = document.getElementById('fpFb'); fb.className = 'fb ' + (r.ok ? 'ok' : 'no'); fb.textContent = r.ok ? 'Right! +2 bonus' : 'Nope. It\'s ' + r.answer + '.';
+            if (r.fact) document.getElementById('fpFact').textContent = r.fact;
+            var nx = document.getElementById('fpNx'); nx.hidden = false; nx.focus();
+          }).catch(function () { done = false; });
+        };
+      }
+      function end() {
+        refresh().then(function () {
+          V.innerHTML = '<div class="card" style="margin-top:16px"><h2 style="margin-top:0">Bonus round: ' + right + ' of 3. Bonus points: ' + S.bonus_points + '.</h2>' +
+            '<p>Back to it. Next bonus round after 10 more sure-and-right answers.</p><div class="row"><button type="button" class="pri" data-home>Back to classes</button></div></div>';
+          V.onclick = function (e) { if (e.target.closest('[data-home]')) go('home'); };
+        });
+      }
+      show();
+    });
+  }).catch(function () { V.innerHTML = '<p style="margin-top:16px">Couldn\'t load the bonus round.</p>'; });
+}
+// ---- parent ----
 var code = '';
-function parent(msg) {
+function parent() {
   V.onclick = null;
   if (!code) {
-    V.innerHTML = '<div class="card" style="margin-top:16px;max-width:420px"><h2>Parent code</h2><form id="fpPf" class="row"><input type="password" id="fpPc" inputmode="numeric" aria-label="Parent code" style="flex:1"><button class="pri">Open</button></form><p class="small" id="fpPm" style="margin-top:8px">' + (msg || '') + '</p></div>';
+    V.innerHTML = '<div class="card" style="margin-top:16px;max-width:420px"><h2 style="margin-top:0">Parent code</h2><form id="fpPf" class="row"><input type="password" id="fpPc" inputmode="numeric" aria-label="Parent code" style="flex:1"><button class="pri">Open</button></form><p class="small" id="fpPm" style="margin-top:8px"></p></div>';
     document.getElementById('fpPf').onsubmit = function (e) { e.preventDefault(); var c = document.getElementById('fpPc').value.trim(); if (!c) return;
       rpc('fp_parent', {p_code: c}).then(function (r) { if (r.error) { document.getElementById('fpPm').textContent = 'That code doesn\'t match.'; return; } code = c; drawParent(r); })
         .catch(function () { document.getElementById('fpPm').textContent = 'Couldn\'t reach the score server.'; }); };
@@ -196,30 +372,30 @@ function parent(msg) {
   }
   rpc('fp_parent', {p_code: code}).then(drawParent).catch(function () { V.innerHTML = '<p style="margin-top:16px">Couldn\'t reach the score server.</p>'; });
 }
-function m(s) { return Math.round(s / 60); }
+function mins(s) { return Math.round(s / 60); }
 function drawParent(r) {
+  var st = r.state; S = st; head();
   var name = function (id) { var f = F(id); return f ? f.name : id; };
-  var topic = function (fid, t) { var f = F(fid); return f && f.topics[t] ? f.topics[t] : t; };
-  var lines = ['Finals practice, ' + laToday() + ': ' + r.points + ' points'];
-  r.days.slice(0, 12).forEach(function (d) { lines.push(d.day + ' ' + name(d.final) + ': ' + m(d.active) + ' min focused, ' + m(d.away) + ' min away (' + d.aways + 'x), ' + d.okn + '/' + d.n + ' right first try'); });
-  var pc = function (f) { return countDone(Object.keys(f.topics), function (t) { var x = r.topics.filter(function (y) { return y.final === f.id && y.topic === t; })[0]; return x && x.n > 0 && x.okn === x.n; }); };
-  BANK.forEach(function (f) { lines.push(f.name + ': ' + doneLine(pc(f))); });
+  var lines = ['Finals practice, ' + laToday(), 'Study points: ' + st.points + '. Bonus points: ' + st.bonus_points + '. Today: ' + st.today_sure + ' sure-and-right (goal ' + GOAL + '). Streak: ' + st.streak + ' days.'];
+  BANK.forEach(function (f) { var c = strong(f); lines.push(f.name + ': ' + c.done + ' of ' + c.total + ' topics strong. ' + pfLine(f)); });
+  r.days.slice(0, 10).forEach(function (d) { lines.push(d.day + ' ' + name(d.final) + ': ' + mins(d.active) + ' min focused, ' + mins(d.away) + ' min away (' + d.aways + 'x), ' + d.okn + ' sure-and-right, ' + d.guess + ' guesses, ' + d.n + ' answers'); });
   var sum = lines.join('\n');
   V.innerHTML = '<h2>Summary</h2><div class="card"><pre id="fpSum" style="white-space:pre-wrap;margin:0;font:14px/1.5 Inter,sans-serif;background:none;border:0;padding:0;color:inherit">' + esc(sum) + '</pre><div class="row" style="margin-top:10px"><button type="button" class="pri" id="fpCp">Copy summary</button><span class="small" id="fpCpm"></span></div></div>' +
-    '<h2>Minutes by day</h2><div class="card scroll"><table><thead><tr><th>Day</th><th>Class</th><th>Focused</th><th>Away</th><th>Times left</th><th>Idle</th><th>Right first try</th></tr></thead><tbody>' +
-    (r.days.map(function (d) { return '<tr><td>' + esc(d.day) + '</td><td>' + esc(name(d.final)) + '</td><td>' + m(d.active) + ' min</td><td>' + m(d.away) + ' min</td><td>' + d.aways + '</td><td>' + m(d.idle) + ' min</td><td>' + d.okn + ' of ' + d.n + '</td></tr>'; }).join('') || '<tr><td colspan="7">No practice yet.</td></tr>') + '</tbody></table></div>' +
-    '<h2>Topics mastered</h2><div class="grid">' + BANK.map(function (f) {
-      var c = pc(f);
-      return '<div class="card"><h3>' + esc(f.name) + '</h3><div class="bar"><i style="width:' + c.pct + '%"></i></div><div class="small" style="margin-bottom:8px"><b>' + doneLine(c) + '</b></div><table><tbody>' + Object.keys(f.topics).map(function (t) {
-        var x = r.topics.filter(function (y) { return y.final === f.id && y.topic === t; })[0] || {n: 0, okn: 0, seen: 0};
-        var mas = x.n > 0 && x.okn === x.n;
-        return '<tr><td>' + esc(f.topics[t]) + '</td><td>' + x.okn + '/' + x.n + (mas ? ' <span class="pill">mastered</span>' : '') + '</td></tr>';
-      }).join('') + '</tbody></table></div>';
-    }).join('') + '</div>';
+    '<h2>Classes</h2><div class="grid">' + BANK.map(function (f) {
+      var c = strong(f);
+      return '<div class="card"><h3>' + esc(f.name) + '</h3><div class="small">Final: ' + dateLabel(f.date) + '</div><div class="bar"><i style="width:' + c.pct + '%"></i></div><div class="small"><b>' + c.done + ' of ' + c.total + ' topics strong</b></div><div class="small">' + pfLine(f) + '</div>' +
+        '<table style="margin-top:8px"><tbody>' + Object.keys(f.topics).map(function (t) { var s = tstat(f.id, t);
+          return '<tr><td>' + esc(f.topics[t]) + '</td><td>' + (s.mastered ? (s.due ? 're-check due' : 'strong') : s.prog + ' of 3') + '</td><td class="small">' + (s.misses ? s.misses + ' missed' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    }).join('') + '</div>' +
+    '<h2>By day</h2><div class="card scroll"><table><thead><tr><th>Day</th><th>Class</th><th>Focused</th><th>Away</th><th>Times left</th><th>Sure and right</th><th>Guesses</th><th>Answers</th></tr></thead><tbody>' +
+    (r.days.map(function (d) { return '<tr><td>' + esc(d.day) + '</td><td>' + esc(name(d.final)) + '</td><td>' + mins(d.active) + ' min</td><td>' + mins(d.away) + ' min</td><td>' + d.aways + '</td><td>' + d.okn + '</td><td>' + d.guess + '</td><td>' + d.n + '</td></tr>'; }).join('') || '<tr><td colspan="8">No practice yet.</td></tr>') + '</tbody></table></div>' +
+    '<h2>Practice finals</h2><div class="card scroll"><table><thead><tr><th>When</th><th>Class</th><th>Score</th></tr></thead><tbody>' +
+    (r.pfs.map(function (p) { return '<tr><td>' + esc(new Date(p.at).toLocaleString('en-US', {timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'})) + '</td><td>' + esc(name(p.final)) + '</td><td>' + p.pct + '% (' + p.okn + ' of ' + p.n + ')</td></tr>'; }).join('') || '<tr><td colspan="3">None finished yet. Target ' + TARGET + '%.</td></tr>') + '</tbody></table></div>' +
+    '<p class="small" style="margin-top:12px">Topics get strong after 3 different questions marked Sure and answered right in a row; any miss resets the topic. Strong topics come back the next day for one fresh check.</p>';
   document.getElementById('fpCp').onclick = function () { var el = document.getElementById('fpCpm');
     (navigator.clipboard ? navigator.clipboard.writeText(sum) : Promise.reject()).then(function () { el.textContent = 'Copied.'; }, function () { el.textContent = 'Copy didn\'t work here. Select the text above instead.'; }); };
 }
-rpc('fp_bank').then(function (b) { BANK = b; nav('home'); home(); return refresh(); }).then(function () { if (!run) home(); })
+rpc('fp_bank').then(function (b) { BANK = b; nav('home'); return refresh(); }).then(function () { if (!run) home(); })
   .catch(function () { V.innerHTML = '<p style="margin-top:16px">Can\'t reach the practice server. Check the internet connection, then reload this page.</p>'; });
 })();
 </script>
