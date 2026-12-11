@@ -329,6 +329,7 @@ function startBonus() {
     if (BONUS.length < 3) { V.innerHTML = '<p style="margin-top:16px">Bonus questions aren\'t loaded yet. Check back soon.</p><button type="button" data-home>Back to classes</button>'; V.onclick = function (e) { if (e.target.closest('[data-home]')) go('home'); }; return; }
     return rpc('fp_bonus_start').then(function (r) {
       if (!r || !r.ok) { V.innerHTML = '<p style="margin-top:16px">Bonus rounds unlock every 10 sure-and-right answers.</p><button type="button" data-home>Back to classes</button>'; V.onclick = function (e) { if (e.target.closest('[data-home]')) go('home'); }; return; }
+      S.bonus_avail = Math.max(0, S.bonus_avail - 1);
       var fresh = BONUS.filter(function (q) { return !S.last[q.qid]; }), qs = shuffle(fresh.length >= 3 ? fresh : BONUS).slice(0, 3), k = 0, right = 0;
       function show() {
         if (k >= qs.length) return end();
