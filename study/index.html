@@ -242,7 +242,7 @@ function ask(opts) {
       else if (ok && sure) fb.innerHTML = 'Right. +1';
       else if (ok) fb.innerHTML = 'Right, but guesses earn no points and don\'t build the topic. You\'ll see this topic again.';
       else fb.innerHTML = 'Not this time. The answer: ' + fmt(cap(r.answer)) + '. A different question on this topic is coming.';
-      if (ok && sure) { S.points += 1; S.today_sure += 1; head(); }
+      if (ok && sure) { S.points += 1; S.today_sure += 1; if (S.points % 10 === 0) S.bonus_avail += 1; head(); }
       var nx = document.getElementById('fpNx'); nx.hidden = false; nx.focus();
       opts.onDone(ok, sure);
     }).catch(function () { done = false; fb.className = 'fb no'; fb.textContent = 'Couldn\'t reach the score server. Check the internet connection and try again.'; });
