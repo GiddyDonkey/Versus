@@ -81,6 +81,16 @@ function mastery(f) {
   f.items.forEach(function (it, i) { if (sk.indexOf(it[0]) >= 0) return; n++; if (S.last[f.id + ':' + i]) ok++; });
   return n ? Math.round(100 * ok / n) : 0;
 }
+function topicsDone(f) {
+  var t = {};
+  f.items.forEach(function (it, i) { var k = it[0]; if (!(k in t)) t[k] = true; if (!S.last[f.id + ':' + i]) t[k] = false; });
+  return countDone(Object.keys(f.topics), function (k) { return t[k]; });
+}
+function countDone(ks, isDone) {
+  var d = ks.filter(isDone).length;
+  return {done: d, total: ks.length, pct: ks.length ? Math.round(100 * d / ks.length) : 0, all: ks.length > 0 && d === ks.length};
+}
+function doneLine(c) { return c.all ? 'All ' + c.total + ' topics mastered' : c.done + ' of ' + c.total + ' topics mastered'; }
 // focus-aware clock
 var run = null, lastAct = Date.now(), wasAway = false;
 var pending = {active: 0, away: 0, aways: 0, idle: 0};
@@ -120,11 +130,12 @@ function go(v, arg) {
 function dateLabel(s) { return new Date(s + 'T12:00:00').toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'}); }
 function home() {
   V.innerHTML = '<p class="small" style="margin-top:16px">Quick reminder: this checker is a computer program, not a person. It only counts what you get right on the first try.</p>' +
+    '<p class="small">A topic is mastered when every question in it is right on your latest try. Missed questions keep coming back until you get them.</p>' +
     (offline ? '<p class="small" style="color:var(--bad)">Can\'t reach the score server right now. Check the internet connection, then reload.</p>' : '') +
     '<div class="grid">' + BANK.map(function (f) {
-      var m = mastery(f);
+      var c = topicsDone(f);
       return '<div class="card"><h3>' + esc(f.name) + '</h3><div class="small">Final: ' + dateLabel(f.date) + '</div>' +
-        '<div class="bar"><i style="width:' + m + '%"></i></div><div class="small">' + m + '% of the material right on the latest try'+ '</div>' +
+        '<div class="bar"><i style="width:' + c.pct + '%"></i></div><div class="small"><b>' + doneLine(c) + '</b></div>' +
         '<div class="row" style="margin-top:12px"><button type="button" class="pri" data-round="' + f.id + '">Start a round</button></div></div>';
     }).join('') + '</div>';
   V.onclick = function (e) { var r = e.target.closest('[data-round]'); if (r) go('round', r.dataset.round); };
@@ -141,7 +152,7 @@ function startRound(fid) {
     if (k >= qs.length) {
       flush(); run = null;
       refresh().then(function () {
-        V.innerHTML = '<div class="card" style="margin-top:16px"><h2>Round done: ' + right + ' of ' + qs.length + ' on the first try</h2><p>' + esc(f.name) + ' is now at ' + mastery(f) + '%.</p><div class="row"><button type="button" class="pri" data-again>Another round</button><button type="button" data-home>Back to classes</button></div></div>';
+        V.innerHTML = '<div class="card" style="margin-top:16px"><h2>Round done: ' + right + ' of ' + qs.length + ' on the first try</h2><p>' + esc(f.name) + ': ' + doneLine(topicsDone(f)) + '.</p><div class="row"><button type="button" class="pri" data-again>Another round</button><button type="button" data-home>Back to classes</button></div></div>';
         V.onclick = function (e) { if (e.target.closest('[data-again]')) go('round', fid); if (e.target.closest('[data-home]')) go('home'); };
       });
       return;
@@ -191,19 +202,17 @@ function drawParent(r) {
   var topic = function (fid, t) { var f = F(fid); return f && f.topics[t] ? f.topics[t] : t; };
   var lines = ['Finals practice, ' + laToday() + ': ' + r.points + ' points'];
   r.days.slice(0, 12).forEach(function (d) { lines.push(d.day + ' ' + name(d.final) + ': ' + m(d.active) + ' min focused, ' + m(d.away) + ' min away (' + d.aways + 'x), ' + d.okn + '/' + d.n + ' right first try'); });
-  BANK.forEach(function (f) {
-    var tps = r.topics.filter(function (x) { return x.final === f.id; });
-    var tot = tps.reduce(function (a, x) { return a + x.n; }, 0), ok = tps.reduce(function (a, x) { return a + x.okn; }, 0);
-    lines.push(f.name + ': ' + (tot ? Math.round(100 * ok / tot) : 0) + '% right on latest try');
-  });
+  var pc = function (f) { return countDone(Object.keys(f.topics), function (t) { var x = r.topics.filter(function (y) { return y.final === f.id && y.topic === t; })[0]; return x && x.n > 0 && x.okn === x.n; }); };
+  BANK.forEach(function (f) { lines.push(f.name + ': ' + doneLine(pc(f))); });
   var sum = lines.join('\n');
   V.innerHTML = '<h2>Summary</h2><div class="card"><pre id="fpSum" style="white-space:pre-wrap;margin:0;font:14px/1.5 Inter,sans-serif;background:none;border:0;padding:0;color:inherit">' + esc(sum) + '</pre><div class="row" style="margin-top:10px"><button type="button" class="pri" id="fpCp">Copy summary</button><span class="small" id="fpCpm"></span></div></div>' +
     '<h2>Minutes by day</h2><div class="card scroll"><table><thead><tr><th>Day</th><th>Class</th><th>Focused</th><th>Away</th><th>Times left</th><th>Idle</th><th>Right first try</th></tr></thead><tbody>' +
     (r.days.map(function (d) { return '<tr><td>' + esc(d.day) + '</td><td>' + esc(name(d.final)) + '</td><td>' + m(d.active) + ' min</td><td>' + m(d.away) + ' min</td><td>' + d.aways + '</td><td>' + m(d.idle) + ' min</td><td>' + d.okn + ' of ' + d.n + '</td></tr>'; }).join('') || '<tr><td colspan="7">No practice yet.</td></tr>') + '</tbody></table></div>' +
-    '<h2>Topics</h2><div class="grid">' + BANK.map(function (f) {
-      return '<div class="card"><h3>' + esc(f.name) + '</h3><table><tbody>' + Object.keys(f.topics).map(function (t) {
+    '<h2>Topics mastered</h2><div class="grid">' + BANK.map(function (f) {
+      var c = pc(f);
+      return '<div class="card"><h3>' + esc(f.name) + '</h3><div class="bar"><i style="width:' + c.pct + '%"></i></div><div class="small" style="margin-bottom:8px"><b>' + doneLine(c) + '</b></div><table><tbody>' + Object.keys(f.topics).map(function (t) {
         var x = r.topics.filter(function (y) { return y.final === f.id && y.topic === t; })[0] || {n: 0, okn: 0, seen: 0};
-        var mas = r.mastered.indexOf(f.id + ':' + t) >= 0;
+        var mas = x.n > 0 && x.okn === x.n;
         return '<tr><td>' + esc(f.topics[t]) + '</td><td>' + x.okn + '/' + x.n + (mas ? ' <span class="pill">mastered</span>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
     }).join('') + '</div>';
