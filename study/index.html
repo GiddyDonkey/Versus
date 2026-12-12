@@ -182,23 +182,19 @@ function pfLine(f) {
   return 'Practice final: best ' + p.best + '%, latest ' + p.latest + '%. Target ' + TARGET + '%.' + (p.best >= STRETCH ? ' Stretch goal hit.' : '');
 }
 function home() {
-  var nf = nextClass(), nx = nextLabel(nf);
   V.innerHTML = '<p class="small" style="margin-top:16px">' + pick(ROBOT) + '</p>' +
     (offline ? '<p class="small" style="color:var(--bad)">Can\'t reach the score server right now. Check the internet connection, then reload.</p>' : '') +
-    '<div class="card next"><div class="small">Next up</div><h2 style="margin:4px 0 12px">' + esc(nx.text.charAt(0).toUpperCase() + nx.text.slice(1)) + '</h2>' +
-    '<div class="row"><button type="button" class="pri" data-next="' + nf.id + '" data-kind="' + nx.kind + '">Start</button>' +
-    (S.bonus_avail > 0 ? '<button type="button" data-bonus>Bonus round unlocked</button>' : '<span class="small">Bonus round every 10 sure-and-right answers.</span>') + '</div></div>' +
-    '<p class="small" style="margin:14px 0 8px">Mark each answer <b>Sure</b> or <b>Guessing</b>. Only sure, right answers earn points and build topics. A topic gets strong after 3 different questions right in a row, and it comes back the next day for a quick check.</p>' +
+    (S.bonus_avail > 0 ? '<div class="row" style="margin:10px 0"><button type="button" class="pri" data-bonus>Bonus round unlocked</button></div>' : '') +
+    '<p class="small" style="margin:10px 0 8px">Pick a class. Mark each answer <b>Sure</b> or <b>Guessing</b>; only sure, right answers score. Bonus round every 10.</p>' +
     '<div class="grid">' + BANK.map(function (f) {
       var c = strong(f);
       return '<div class="card"><h3>' + esc(f.name) + '</h3><div class="small">Final: ' + dateLabel(f.date) + '</div>' +
         '<div class="bar"><i style="width:' + c.pct + '%"></i></div><div class="small"><b>' + c.done + ' of ' + c.total + ' topics strong</b></div>' +
         '<div class="small">' + pfLine(f) + '</div>' +
-        '<div class="row" style="margin-top:12px"><button type="button" class="pri" data-chunk="' + f.id + '">Next ' + CHUNK + '</button><button type="button" data-pf="' + f.id + '">Practice final</button></div></div>';
+        '<div class="row" style="margin-top:12px"><button type="button" class="pri" data-chunk="' + f.id + '">Practice</button><button type="button" data-pf="' + f.id + '">Practice final</button></div></div>';
     }).join('') + '</div>';
   V.onclick = function (e) {
     var b;
-    if ((b = e.target.closest('[data-next]'))) return go(b.dataset.kind === 'pfinal' ? 'pfinal' : 'chunk', b.dataset.next);
     if ((b = e.target.closest('[data-chunk]'))) return go('chunk', b.dataset.chunk);
     if ((b = e.target.closest('[data-pf]'))) return go('pfinal', b.dataset.pf);
     if (e.target.closest('[data-bonus]')) return go('bonus');
