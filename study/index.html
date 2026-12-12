@@ -108,10 +108,11 @@ function strong(f) {
   var ks = Object.keys(f.topics), d = ks.filter(function (t) { return tstat(f.id, t).mastered; }).length;
   return {done: d, total: ks.length, pct: ks.length ? Math.round(100 * d / ks.length) : 0, all: ks.length > 0 && d === ks.length};
 }
-var PRI = ['tmiss', 'miss', 'redo', 'mrt', 'mix', 'trap', 'essay'];
+var PRI = ['tmiss', 'miss', 'mix', 'mrt', 'redo', 'trap', 'essay'];
+function pri(t) { var i = PRI.indexOf(t); return i < 0 ? 99 : i; }
 function weakest(f, n) {
   return Object.keys(f.topics).map(function (t) { var s = tstat(f.id, t); return {t: t, s: s}; })
-    .sort(function (a, b) { return (a.s.mastered - b.s.mastered) || (b.s.due - a.s.due) || ((PRI.indexOf(b.t) >= 0) - (PRI.indexOf(a.t) >= 0)) || (a.s.prog - b.s.prog) || (b.s.misses - a.s.misses) || String(a.s.last_day || '').localeCompare(String(b.s.last_day || '')); })
+    .sort(function (a, b) { return (a.s.mastered - b.s.mastered) || (b.s.due - a.s.due) || (pri(a.t) - pri(b.t)) || (a.s.prog - b.s.prog) || (b.s.misses - a.s.misses) || String(a.s.last_day || '').localeCompare(String(b.s.last_day || '')); })
     .slice(0, n).map(function (x) { return x.t; });
 }
 function names(f, ts) { var a = ts.map(function (t) { return f.topics[t]; }); return a.join(' plus '); }
