@@ -108,9 +108,10 @@ function strong(f) {
   var ks = Object.keys(f.topics), d = ks.filter(function (t) { return tstat(f.id, t).mastered; }).length;
   return {done: d, total: ks.length, pct: ks.length ? Math.round(100 * d / ks.length) : 0, all: ks.length > 0 && d === ks.length};
 }
+var PRI = ['redo', 'mrt', 'mix'];
 function weakest(f, n) {
   return Object.keys(f.topics).map(function (t) { var s = tstat(f.id, t); return {t: t, s: s}; })
-    .sort(function (a, b) { return (a.s.mastered - b.s.mastered) || (b.s.due - a.s.due) || ((b.t === 'redo') - (a.t === 'redo')) || (a.s.prog - b.s.prog) || (b.s.misses - a.s.misses) || String(a.s.last_day || '').localeCompare(String(b.s.last_day || '')); })
+    .sort(function (a, b) { return (a.s.mastered - b.s.mastered) || (b.s.due - a.s.due) || ((PRI.indexOf(b.t) >= 0) - (PRI.indexOf(a.t) >= 0)) || (a.s.prog - b.s.prog) || (b.s.misses - a.s.misses) || String(a.s.last_day || '').localeCompare(String(b.s.last_day || '')); })
     .slice(0, n).map(function (x) { return x.t; });
 }
 function names(f, ts) { var a = ts.map(function (t) { return f.topics[t]; }); return a.join(' plus '); }
@@ -299,23 +300,27 @@ function startChunk(fid) {
   show();
 }
 // ---- printable test ----
-var PT_N = {sh: 45, sci: 40, eng: 38, geo: 45, math: 25};
+var PT_N = {sh: 45, sci: 50, eng: 38, geo: 65, math: 25};
 var WR = {
   sh: {sa: ['Explain the Fall: what Adam and Eve did and what changed because of it.', 'Tell the story of Jacob and Esau: the birthright, the blessing, and how they made peace.', 'Explain the plagues and the first Passover. How does the Passover point to Jesus?', 'Tell the story of David and Goliath and how Saul treated David afterward.', 'Compare the creation stories in Genesis 1 and Genesis 2.', 'Tell the story of Joseph and his brothers, from the robe to Egypt.', 'Explain the Golden Calf: who made it, why, and what Moses did.', 'Tell what Elijah did and how his story ends.'],
        wr: ['Explain the three covenants you studied and how each one points to Jesus.', 'Tell the story of Moses\' life and explain how it points to Jesus.'],
        saRule: 'Answer 4 in full sentences. Give at least 3 specific facts each. (5 points each)', wrRule: '10 points. Write at least two full paragraphs with specific facts.',
        rubric: 'Short answers: 5 points each. Full credit needs full sentences and 3 or more correct, specific facts (names, places, what happened). Stopping after one fact is about 2 points. Writing response: 10 points for two full paragraphs that tell the events correctly and explain the link to Jesus.'},
-  sci: {sa: [['Why does a hot air balloon rise, and why does it sink when the air inside cools?', 'Heated air expands and becomes less dense than the cooler air outside, so the balloon is pushed up. As the air cools it gets denser and the balloon sinks.'], ['On a heating curve, why does the temperature stay flat while ice melts or water boils?', 'The added energy goes into changing state (pulling particles apart), not into speeding them up, so the temperature holds until the change is done.'], ['Explain Bernoulli\'s principle and give an everyday example.', 'Faster-moving fluid has lower pressure. Examples: a shower curtain pulled inward, a thumb over a hose, airplane wings.'], ['Explain Pascal\'s principle and how a hydraulic lift uses it.', 'Pressure on an enclosed fluid is passed equally through the whole fluid. A small force on a small piston makes a bigger force on a big piston.'], ['Explain Archimedes\' principle and why a steel ship floats.', 'The buoyant force equals the weight of the fluid pushed aside. The ship\'s shape pushes aside water that weighs as much as the ship.'], ['What is the difference between a physical change and a chemical change? Give one example of each.', 'Physical: no new substance forms (tearing gum, melting ice). Chemical: a new substance forms (silver tarnishing, wood burning).'], ['State Newton\'s three laws of motion.', '1: An object stays at rest or keeps moving unless an unbalanced force acts on it (inertia). 2: F = m × a. 3: For every action there is an equal and opposite reaction.'], ['What is an isotope? Use carbon-12 and carbon-14 as your example.', 'Atoms of the same element with different numbers of neutrons. Both have 6 protons; carbon-12 has 6 neutrons and carbon-14 has 8.']],
-       saRule: 'Answer 3 in 2 or 3 full sentences each. (2 points each)'},
+  sci: {sa: [['What is a reference point? Give a specific example.', 'Definition first: the position that another object\'s position is compared to. Example: a mailbox you use to tell that a mail truck has moved. (Mr. T took a point for an example with no definition.)'], ['Define centripetal acceleration and give a specific example.', 'Acceleration toward the center of a curved or circular path. Example: a horse on a carousel or Earth orbiting the Sun, because its direction keeps changing toward the center. (A football with no reason got "? how?")'], ['Are distance and displacement the same? Explain your answer.', 'No. Distance is the total amount traveled. Displacement is the change in position: distance and direction from the starting point.'], ['Which has more momentum, a bus traveling at 15 km/h or a bicycle traveling at the same speed? Explain why.', 'The bus, because momentum is mass times velocity and the bus has far more mass.'], ['What are microwelds? Why does coating two surfaces with oil reduce the friction between them?', 'Microscopic bumps and dips on surfaces that stick together and cause friction. Oil fills in the microwelds so the surfaces slide instead of catching.'], ['Explain how a model can be useful to a scientist. Give at least two examples.', 'A model represents an idea, event or object so scientists can study things too big, too small or too dangerous to handle. Two examples, such as a model of the atom and a computer weather model. (He lost a point for giving only one.)'], ['Explain how a scientist reduces bias in an experiment. Give two examples.', 'Keep accurate records, use measurable data, repeat the experiment, run a blind experiment. Any two, stated specifically.'], ['State Pascal\'s principle. Give a specific example.', 'Pressure applied to a confined fluid is passed EQUALLY throughout the whole fluid. Example: a hydraulic car lift or car brakes.'], ['State Bernoulli\'s principle. Give a specific example.', 'When the speed of a fluid increases, the pressure it exerts decreases. Example: air moves faster over the top of a wing, so pressure on top is lower and the wing is pushed up.'], ['Define terminal velocity. Explain exactly when it happens.', 'The constant top speed of an object falling through air. It happens when air resistance equals the force of gravity, so the net force and the acceleration are zero.'], ['Why does a hot air balloon rise, and why does it sink when the air inside cools?', 'Heated air expands and becomes less dense than the cooler air outside, so the balloon is pushed up. As the air cools it gets denser and the balloon sinks.'], ['What is the difference between a physical change and a chemical change? Give one example of each.', 'Physical: no new substance forms (tearing gum, melting ice). Chemical: a new substance forms (silver tarnishing, wood burning).'], ['What is an isotope? Use carbon-12 and carbon-14 as your example.', 'Atoms of the same element with different numbers of neutrons. Both have 6 protons; carbon-12 has 6 neutrons and carbon-14 has 8.']],
+       saRule: 'Give the BEST answer. Be clear and write neatly. Define it first, then give a specific example, then say why. Mr. T takes points off for an example with no definition and for vague words. (2 points each)',
+       steps: ['State the problem', 'Gather information', 'Form a hypothesis', 'Test the hypothesis', 'Analyze the data', 'Draw conclusions'],
+       stepsNote: 'Only the textbook wording scores. "Ask a question," "do background research" and "share your findings" were marked wrong on his Chapter 1 test.',
+       graphKey: 'Time on the x-axis in seconds (not m/s), distance on the y-axis in meters. Both axes labeled with units and an even scale. A title and a key for the colors. All four lines end at the finish times. Shallow slope for the first 2 seconds, then steeper straight lines. The runner who stops has a flat line from 6 s to 8 s, then climbs again.'},
   eng: {sa: ['Why does Justyce start writing letters to Dr. King?', 'Explain what SJ means when she says people "have to be able to afford boots."', 'What is the difference between overt and covert racism? Give one example from Dear Martin.', 'How does the Jordan Davis case connect to what happens to Manny?', 'What does Doc ask Justyce in Chapter 11, and why does it matter?', 'Define ethos, pathos and logos, with one example from Dear Martin.', 'What does Manny mean when he says "I woke up"?', 'How does Jared change by the end of the book?'],
        wr: ['Does Justyce succeed in living the way Dr. King taught? Take a side and support it with two pieces of evidence from Dear Martin.', 'How does Manny\'s death change Justyce? Support your answer with two pieces of evidence from Dear Martin.'],
        saRule: 'Answer all 8 in 1 or 2 full sentences. (2 points each)', wrRule: '20 points. Type it. Four paragraphs: Introduction, PEAAS, PEAAS, Conclusion. Cite quotes like this: (Stone 21). This is a practice prompt; the real prompt and quotes come from Ms. Mone.',
        spell: ['vulnerable', 'blatant', 'commitment', 'occasion'],
        rubric: 'Short answers: 2 points for a correct answer with a detail from the book, 1 point for a vague one. Essay: 20 points; check the four-paragraph order, two quotes cited (Stone page), a clear thesis, and that the directions were followed. Spelling: the parent reads each word aloud.'},
   geo: {wr: ['Explain 3 ways geographers organize information.', 'Compare the United States and Canada: give three ways they are the same or different.', 'Pick a Latin American country other than the one from your presentation, and give three reasons you would like to travel there.'],
-       wrRule: 'Answer 2 of these 3 in full paragraphs.',
+       wrRule: 'Pick 2. 20 points. 4 to 5 sentences each, in one chunk. Use 2 or 3 chapter terms in every answer; that is the difference between partial and full credit.',
+       mapNote: 'About half the real test is maps: the US, Canada, Mexico with Central America and the Caribbean, and South America. Practice each one on Seterra until you can do it without misses. On paper, use a blank outline map for each region.',
        maps: [['Mexico, Central America and the Caribbean', 'Mexico, Guatemala, Belize, Honduras, El Salvador, Nicaragua, Costa Rica, Panama; cities: Mexicali, Ciudad Juárez, Monterrey, Guadalajara, Mexico City, Puebla, Acapulco; islands: Cuba, Jamaica, Haiti, Dominican Republic, Puerto Rico'], ['United States', 'the places from the class map list'], ['Canada', 'the provinces, territories and places from the class map list'], ['South America', 'the countries and places from the class map list']],
-       rubric: 'Maps: 1 point per place labeled and spelled right. Writing: full credit for three specific, correct points in full sentences.'},
+       rubric: 'Writing: 10 points each, 4 to 5 sentences with 2 or 3 chapter terms. For the US and Canada answer, good points include: both were British colonies and are NAFTA partners with postindustrial service economies; the US is a federal republic while Canada is a constitutional monarchy; Canada has two official languages; the US has about 91 people per square mile and Canada about 10. Writing question 1 is Chapter 1 material, so check it against his Chapter 1 notes.'},
   math: {rubric: 'Show-your-work problems: full credit only with the steps shown, one boxed answer, negatives out front, and fractions (not decimals). Word problems need: Let x =, the equation, the solving steps, and an answer sentence with units.'}
 };
 function sciCalc() {
@@ -352,49 +357,91 @@ function pickTest(f, n, used, okFn) {
   return out;
 }
 function pickN(a, n) { return shuffle(a.map(function (x, i) { return i; })).slice(0, n).sort(function (x, y) { return x - y; }); }
+function isTF(it) { return /^True or false: /.test(it[2]) && it[1] === 'm' && it[3].length === 2; }
+function isMatch(it) { return /^Which term means: /.test(it[2]); }
+function mcEntry(f, i) { var it = f.items[i], o = it[1] === 'm' ? it[3].slice() : null; if (o && !(o.length === 2 && o[0] === 'True')) o = shuffle(o); return {i: i, o: o}; }
+var CODES = (function () { var A = 'ABCDE', out = []; function rec(s, k, p) { if (!k) { out.push(p); return; } for (var j = s; j < 5; j++) rec(j + 1, k - 1, p + A[j]); } for (var k = 1; k <= 5; k++) rec(0, k, ''); return out; })();
+function runners() {
+  function R(a, b) { return a + Math.random() * (b - a); }
+  var lanes = shuffle([1, 2, 3, 4]), stop = lanes[0];
+  return [1, 2, 3, 4].map(function (n) { var s = n === stop ? R(12, 14) : R(9.6, 12.4); return {lane: n, time: s.toFixed(2), stops: n === stop}; });
+}
 function buildPT(f) {
-  var used = {}, w = WR[f.id] || {}, t = {no: Math.random().toString(36).slice(2, 6).toUpperCase(), day: laToday(), mc: [], work: [], calc: [], sa: [], wr: []};
-  if (f.id === 'math') {
-    t.work = pickTest(f, 6, used, function (it) { return it[0] !== 'wp' && !/graph|which (expression|equation)|degree|descending|true or false/i.test(it[2]); });
-    t.work = t.work.concat(pickTest(f, 2, used, function (it) { return it[0] === 'wp' && !/which (expression|equation)/i.test(it[2]); }));
+  var used = {}, w = WR[f.id] || {}, t = {no: Math.random().toString(36).slice(2, 6).toUpperCase(), day: laToday(), secs: [], work: [], calc: [], sa: [], wr: [], steps: false, graph: null};
+  function sec(kind, title, note, ids, extra) { if (ids.length) { var s = {kind: kind, title: title, note: note, items: ids.map(function (i) { return mcEntry(f, i); })}; for (var k in extra || {}) s[k] = extra[k]; t.secs.push(s); } }
+  if (f.id === 'sci') {
+    var pr = function (it) { return it[0] === 'mrt'; };
+    var mc = pickTest(f, 14, used, function (it) { return pr(it) && it[1] === 'm' && !isTF(it); }); mc = mc.concat(pickTest(f, 30 - mc.length, used, function (it) { return !pr(it) && it[1] === 'm' && !isTF(it); }));
+    var tf = pickTest(f, 12, used, function (it) { return pr(it) && isTF(it); }); tf = tf.concat(pickTest(f, 20 - tf.length, used, function (it) { return !pr(it) && isTF(it); }));
+    var fill = pickTest(f, 3, used, function (it) { return pr(it) && it[1] === 'w'; }); fill = fill.concat(pickTest(f, 6 - fill.length, used, function (it) { return !pr(it) && it[1] === 'w'; }));
+    sec('mc', 'Multiple choice: choose the BEST answer (1 point each)', 'Cover the choices with your hand, answer from memory, then look.', shuffle(mc));
+    sec('tf', 'True or false (1 point each)', 'On Mr. T\'s Scantron, True is bubble A and False is bubble B.', shuffle(tf));
+    sec('fill', 'Fill in the blank (1 point each)', 'No word bank. Write the exact term.', shuffle(fill));
+    t.calc = sciCalc().slice(0, 2); t.steps = true; t.sa = pickN(w.sa, 6); t.graph = runners();
+  } else if (f.id === 'geo') {
+    var mt = pick(['mix', 'us', 'canada']);
+    var mids = pickTest(f, 15, used, function (it) { return it[0] === mt && isMatch(it); }), bank;
+    while (true) { var b = {}; mids.forEach(function (i) { f.items[i][3].forEach(function (o) { b[o] = 1; }); }); bank = Object.keys(b).sort(function (x, y) { return x.toLowerCase().localeCompare(y.toLowerCase()); }); if (bank.length <= CODES.length || mids.length < 2) break; mids.pop(); }
+    sec('match', 'Matching (1 point each)', 'Bubble the letter code of the term that matches each definition. Not every term is used.', shuffle(mids), {bank: bank});
+    var gm = pickTest(f, 15, used, function (it) { return it[0] === 'mix' && it[1] === 'm' && !isTF(it) && !isMatch(it); }); gm = gm.concat(pickTest(f, 30 - gm.length, used, function (it) { return it[0] !== 'mix' && it[1] === 'm' && !isTF(it) && !isMatch(it) && !/^Which pair/.test(it[2]); }));
+    sec('mc', 'Multiple choice (1 point each)', 'Read all four choices before you answer.', shuffle(gm));
+    var gt = pickTest(f, 12, used, function (it) { return it[0] === 'mix' && isTF(it); }); gt = gt.concat(pickTest(f, 20 - gt.length, used, function (it) { return it[0] !== 'mix' && isTF(it); }));
+    sec('tf', 'True or false (1 point each)', 'Bubble A for True and B for False. Most of these are true: don\'t mark False just because it sounds unfamiliar.', shuffle(gt));
+    t.wr = [0, 1, 2];
+  } else {
+    if (f.id === 'math') {
+      t.work = pickTest(f, 6, used, function (it) { return it[0] !== 'wp' && !/graph|which (expression|equation)|degree|descending|true or false/i.test(it[2]); });
+      t.work = t.work.concat(pickTest(f, 2, used, function (it) { return it[0] === 'wp' && !/which (expression|equation)/i.test(it[2]); }));
+    }
+    sec('mc', 'Questions', '', shuffle(pickTest(f, PT_N[f.id] || 40, used)));
+    if (f.id === 'sh') { t.sa = pickN(w.sa, 4); t.wr = pickN(w.wr, 1); }
+    if (f.id === 'eng') { t.sa = pickN(w.sa, 8); t.wr = pickN(w.wr, 1); }
   }
-  t.mc = shuffle(pickTest(f, PT_N[f.id] || 40, used)).map(function (i) { var it = f.items[i], o = it[1] === 'm' ? it[3].slice() : null; if (o && !(o.length === 2 && o[0] === 'True')) o = shuffle(o); return {i: i, o: o}; });
-  if (f.id === 'sci') { t.calc = sciCalc(); t.sa = pickN(w.sa, 3); }
-  if (f.id === 'sh') { t.sa = pickN(w.sa, 4); t.wr = pickN(w.wr, 1); }
-  if (f.id === 'eng') { t.sa = pickN(w.sa, 8); t.wr = pickN(w.wr, 1); }
-  if (f.id === 'geo') { t.wr = [0, 1, 2]; }
   return t;
 }
 var L = 'ABCDEFGH';
+function ptPts(t) { return t.secs.reduce(function (a, s) { return a + s.items.length; }, 0) + t.work.length + t.calc.length; }
+function ptOK(f, t) { return t && t.secs && t.secs.every(function (s) { return s.items.every(function (x) { return f.items[x.i]; }); }); }
 function ptPaper(f, t) {
-  var w = WR[f.id] || {}, h = '', part = 1, pts = t.mc.length + t.work.length + t.calc.length;
+  var w = WR[f.id] || {}, h = '', part = 1, n = 1, pts = ptPts(t);
   h += '<div class="paper"><h2 style="margin:0 0 4px">' + esc(f.name) + ' practice final</h2>' +
-    '<div class="row" style="gap:6px 24px;font-size:14px"><span>Test ' + t.no + '</span><span>Name ____________</span><span>Date ________</span><span>Part 1' + (t.work.length || t.calc.length ? ' and 2' : '') + ' score: ____ / ' + pts + '</span></div>' +
+    '<div class="row" style="gap:6px 24px;font-size:14px"><span>Test ' + t.no + '</span><span>Name ____________</span><span>Date ________</span><span>Scored part: ____ / ' + pts + '</span></div>' +
     '<p style="font-size:14px;margin:8px 0 0">No notes, no phone. Read every choice before you answer.</p>';
-  h += '<h3 class="ph">Part ' + (part++) + ': Questions 1 to ' + t.mc.length + '</h3><ol class="ptq">' + t.mc.map(function (x) {
-    var it = f.items[x.i];
-    if (!x.o) return '<li>' + fmt(it[2]) + '<div class="blank"></div></li>';
-    var short = x.o.every(function (o) { return String(o).length < 34; });
-    return '<li>' + fmt(it[2]) + '<div class="opts' + (short ? ' two' : '') + '">' + x.o.map(function (o, j) { return '<div>' + L[j] + '. ' + fmt(o) + '</div>'; }).join('') + '</div></li>';
-  }).join('') + '</ol>';
-  if (t.work.length) h += '<h3 class="ph pb">Part ' + (part++) + ': Show your work (' + t.work.length + ' problems)</h3><p class="note">Show every step. Box one answer. Negatives out front; fractions, not decimals. Word problems: Let x =, equation, solve, then an answer sentence with units.</p><ol class="ptq" start="' + (t.mc.length + 1) + '">' +
-    t.work.map(function (i) { return '<li>' + fmt(f.items[i][2]) + '<div class="work"></div></li>'; }).join('') + '</ol>';
-  if (t.calc.length) h += '<h3 class="ph pb">Part ' + (part++) + ': Calculations (' + t.calc.length + ' problems)</h3><p class="note">Write the formula, plug in the numbers with units, and label your answer.</p><ol class="ptq" start="' + (t.mc.length + 1) + '">' +
-    t.calc.map(function (c) { return '<li>' + esc(c.q) + '<div class="work"></div></li>'; }).join('') + '</ol>';
-  if (t.sa.length) h += '<h3 class="ph' + (t.calc.length ? '' : ' pb') + '">Part ' + (part++) + ': Short answer</h3><p class="note">' + esc(w.saRule) + '</p><ol class="ptq">' +
-    t.sa.map(function (k) { var s = w.sa[k]; return '<li>' + esc(typeof s === 'string' ? s : s[0]) + '<div class="lines"></div><div class="lines"></div><div class="lines"></div>' + (f.id === 'sh' ? '<div class="lines"></div><div class="lines"></div>' : '') + '</li>'; }).join('') + '</ol>';
-  if (w.spell) h += '<h3 class="ph">Part ' + (part++) + ': Spelling</h3><p class="note">A parent reads each word aloud. Write it.</p><ol class="ptq">' + w.spell.map(function () { return '<li><div class="blank"></div></li>'; }).join('') + '</ol>';
-  if (w.maps) h += '<h3 class="ph pb">Part ' + (part++) + ': Maps</h3><p class="note">Use a blank outline map for each region (from your class packet, or draw one). Label each place.</p><ol class="ptq">' +
+  if (w.maps) h += '<h3 class="ph">Part ' + (part++) + ': Maps</h3><p class="note">' + esc(w.mapNote) + '</p><ol class="ptq">' +
     w.maps.map(function (m) { return '<li><b>' + esc(m[0]) + ':</b> ' + esc(m[1]) + '.</li>'; }).join('') + '</ol>';
+  t.secs.forEach(function (s) {
+    h += '<h3 class="ph">Part ' + (part++) + ': ' + esc(s.title) + '</h3>' + (s.note ? '<p class="note">' + esc(s.note) + '</p>' : '');
+    if (s.kind === 'match') h += '<div class="opts two" style="margin-bottom:10px;grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">' + s.bank.map(function (b, j) { return '<div><b>' + CODES[j] + '.</b> ' + esc(b) + '</div>'; }).join('') + '</div>';
+    h += '<ol class="ptq" start="' + n + '">' + s.items.map(function (x) {
+      var it = f.items[x.i];
+      if (s.kind === 'match') return '<li>______ ' + esc(it[2].replace(/^Which term means: /, '').replace(/\?$/, '')) + '</li>';
+      if (s.kind === 'tf') return '<li>______ ' + esc(it[2].replace(/^True or false: /, '')) + '</li>';
+      if (!x.o) return '<li>' + fmt(it[2]) + '<div class="blank"></div></li>';
+      var short = x.o.every(function (o) { return String(o).length < 34; });
+      return '<li>' + fmt(it[2]) + '<div class="opts' + (short ? ' two' : '') + '">' + x.o.map(function (o, j) { return '<div>' + L[j] + '. ' + fmt(o) + '</div>'; }).join('') + '</div></li>';
+    }).join('') + '</ol>';
+    n += s.items.length;
+  });
+  if (t.work.length) h += '<h3 class="ph pb">Part ' + (part++) + ': Show your work (' + t.work.length + ' problems)</h3><p class="note">Show every step. Box one answer. Negatives out front; fractions, not decimals. Word problems: Let x =, equation, solve, then an answer sentence with units.</p><ol class="ptq" start="' + n + '">' +
+    t.work.map(function (i) { return '<li>' + fmt(f.items[i][2]) + '<div class="work"></div></li>'; }).join('') + '</ol>';
+  if (t.calc.length) h += '<h3 class="ph">Part ' + (part++) + ': Calculations (1 point each)</h3><p class="note">Write the formula, plug in the numbers with units, and label your answer.</p><ol class="ptq" start="' + (n + t.work.length) + '">' +
+    t.calc.map(function (c) { return '<li>' + esc(c.q) + '<div class="work"></div></li>'; }).join('') + '</ol>';
+  if (t.steps) h += '<h3 class="ph pb">Part ' + (part++) + ': Short answer</h3><p class="note">' + esc(w.saRule) + '</p><p><b>A.</b> List the six major steps of the Scientific Method <b>as stated in the textbook</b>. (2 points each)</p><ol class="ptq">' + [1, 2, 3, 4, 5, 6].map(function () { return '<li><div class="blank"></div></li>'; }).join('') + '</ol>';
+  if (t.sa.length) h += (t.steps ? '' : '<h3 class="ph pb">Part ' + (part++) + ': Short answer</h3><p class="note">' + esc(w.saRule) + '</p>') + '<ol class="ptq"' + (t.steps ? ' type="A" start="2"' : '') + '>' +
+    t.sa.map(function (k) { var s = w.sa[k]; return '<li>' + esc(typeof s === 'string' ? s : s[0]) + '<div class="lines"></div><div class="lines"></div><div class="lines"></div>' + (f.id === 'sh' ? '<div class="lines"></div><div class="lines"></div>' : '') + '</li>'; }).join('') + '</ol>';
+  if (t.graph) h += '<h3 class="ph pb">Part ' + (part++) + ': Distance-time graph (10 points)</h3><p class="note">You need a ruler, colored pencils and graph paper. Neatness and clarity count.</p>' +
+    '<p>Make a graph of four runners in a 100 m sprint. Show distance and time, with labels, units and scales on both axes, a title and a key. All four runners start slowly for the first 2 seconds, then reach top speed and hold it to the finish. The runner in Lane ' + t.graph.filter(function (r) { return r.stops; })[0].lane + ' stops at the 6 second mark for 2 seconds, then finishes.</p>' +
+    '<table style="max-width:360px"><tbody>' + t.graph.map(function (r) { return '<tr><td>Lane ' + r.lane + '</td><td>' + r.time + ' s</td></tr>'; }).join('') + '</tbody></table>';
+  if (w.spell) h += '<h3 class="ph">Part ' + (part++) + ': Spelling</h3><p class="note">A parent reads each word aloud. Write it.</p><ol class="ptq">' + w.spell.map(function () { return '<li><div class="blank"></div></li>'; }).join('') + '</ol>';
   if (t.wr.length) h += '<h3 class="ph pb">Part ' + (part++) + ': ' + (f.id === 'eng' ? 'Essay' : 'Writing') + '</h3><p class="note">' + esc(w.wrRule) + '</p><ol class="ptq">' +
     t.wr.map(function (k) { return '<li>' + esc(w.wr[k]) + '</li>'; }).join('') + '</ol>' + (f.id === 'eng' ? '' : '<div class="lines"></div>'.repeat(12));
   return h + '</div>';
 }
 function startPrint(fid, fresh) {
   var f = F(fid), t = fresh ? null : ptLoad(fid);
-  if (!t || !t.mc || t.mc.some(function (x) { return !f.items[x.i]; })) { t = buildPT(f); ptSave(fid, t); }
+  if (!ptOK(f, t)) { t = buildPT(f); ptSave(fid, t); }
   V.innerHTML = '<div class="noprint" style="margin-top:16px"><div class="row"><button type="button" class="pri" data-pp>Print test</button><button type="button" data-new>New test</button><button type="button" data-key>Answer key</button><button type="button" data-home>Back</button></div>' +
-    '<p class="small" style="margin-top:8px">A full-length paper final with questions you haven\'t had in a while, plus the written parts the site can\'t check. Take it on paper with no notes. The answer key needs the parent code. Enter the score on the Parent tab.</p></div>' +
+    '<p class="small" style="margin-top:8px">A full-length paper final' + (fid === 'sci' ? ' in Mr. T\'s format' : fid === 'geo' ? ' in the teacher\'s scantron format' : '') + ', with questions you haven\'t had in a while plus the written parts the site can\'t check. Take it on paper with no notes. The answer key needs the parent code. Enter the score on the Parent tab.</p></div>' +
     ptPaper(f, t);
   V.onclick = function (e) {
     if (e.target.closest('[data-pp]')) return window.print();
@@ -405,7 +452,7 @@ function startPrint(fid, fresh) {
 }
 function keyView(fid) {
   var f = F(fid), t = ptLoad(fid);
-  if (!t) return startPrint(fid);
+  if (!ptOK(f, t)) return startPrint(fid);
   if (!code) {
     V.innerHTML = '<div class="card" style="margin-top:16px;max-width:420px"><h2 style="margin-top:0">Answer key for test ' + t.no + '</h2><form id="fpKf" class="row"><input type="password" id="fpKc" inputmode="numeric" aria-label="Parent code" placeholder="Parent code" style="flex:1"><button class="pri">Open</button></form><p class="small" id="fpKm" style="margin-top:8px"></p><button type="button" data-back>Back to the test</button></div>';
     document.getElementById('fpKf').onsubmit = function (e) { e.preventDefault(); var c = document.getElementById('fpKc').value.trim(); if (!c) return; drawKey(f, t, c); };
@@ -415,22 +462,35 @@ function keyView(fid) {
   drawKey(f, t, code);
 }
 function drawKey(f, t, c) {
-  var qids = t.mc.map(function (x) { return f.id + ':' + x.i; }).concat(t.work.map(function (i) { return f.id + ':' + i; }));
+  var qids = [];
+  t.secs.forEach(function (s) { s.items.forEach(function (x) { qids.push(f.id + ':' + x.i); }); });
+  t.work.forEach(function (i) { qids.push(f.id + ':' + i); });
   rpc('fp_key', {p_code: c, p_qids: qids}).then(function (r) {
     if (r && r.error) { var m = document.getElementById('fpKm'); if (m) m.textContent = 'That code doesn\'t match.'; return; }
     code = c;
-    var w = WR[f.id] || {}, n = t.mc.length, h = '<div class="noprint row" style="margin-top:16px"><button type="button" class="pri" data-pp>Print key</button><button type="button" data-score>Enter the score</button><button type="button" data-back>Back to the test</button></div>' +
-      '<div class="paper"><h2 style="margin:0 0 4px">' + esc(f.name) + ' answer key · Test ' + t.no + '</h2><p class="note">Part 1' + (t.work.length || t.calc.length ? ' and 2 are' : ' is') + ' worth ' + (n + t.work.length + t.calc.length) + ' points, 1 each. That score goes on the Parent tab and counts toward the ' + TARGET + '% target.</p><ol class="key">' +
-      t.mc.map(function (x) { var a = r[f.id + ':' + x.i], j = x.o ? x.o.indexOf(a) : -1; return '<li>' + (j >= 0 ? '<b>' + L[j] + '</b> ' : '') + fmt(a == null ? '?' : a) + '</li>'; }).join('') + '</ol>';
-    if (t.work.length) h += '<h3 class="ph">Show your work</h3><ol class="key" start="' + (n + 1) + '">' + t.work.map(function (i) { return '<li>' + fmt(r[f.id + ':' + i] || '?') + '</li>'; }).join('') + '</ol>';
-    if (t.calc.length) h += '<h3 class="ph">Calculations</h3><ol class="key one" start="' + (n + 1) + '">' + t.calc.map(function (x) { return '<li>' + esc(x.a) + '</li>'; }).join('') + '</ol>';
-    if (f.id === 'sci' && t.sa.length) h += '<h3 class="ph">Short answer (2 points each)</h3><ol class="key one">' + t.sa.map(function (k) { return '<li>' + esc(w.sa[k][1]) + '</li>'; }).join('') + '</ol>';
+    var w = WR[f.id] || {}, pts = ptPts(t), n = 1, h = '<div class="noprint row" style="margin-top:16px"><button type="button" class="pri" data-pp>Print key</button><button type="button" data-score>Enter the score</button><button type="button" data-back>Back to the test</button></div>' +
+      '<div class="paper"><h2 style="margin:0 0 4px">' + esc(f.name) + ' answer key · Test ' + t.no + '</h2><p class="note">The scored part is worth ' + pts + ' points, 1 each. That score goes on the Parent tab and counts toward the ' + TARGET + '% target. Grade the written parts with the notes at the end.</p>';
+    t.secs.forEach(function (s) {
+      h += '<h3 class="ph">' + esc(s.title.replace(/ \(.*$/, '').replace(/:.*$/, '')) + '</h3><ol class="key" start="' + n + '">' + s.items.map(function (x) {
+        var a = r[f.id + ':' + x.i];
+        if (a == null) return '<li>?</li>';
+        if (s.kind === 'match') { var j = s.bank.indexOf(a); return '<li><b>' + (CODES[j] || '?') + '</b> ' + esc(a) + '</li>'; }
+        if (s.kind === 'tf') return '<li><b>' + (a === 'True' ? 'A' : 'B') + '</b> ' + a + '</li>';
+        var k = x.o ? x.o.indexOf(a) : -1; return '<li>' + (k >= 0 ? '<b>' + L[k] + '</b> ' : '') + fmt(a) + '</li>';
+      }).join('') + '</ol>';
+      n += s.items.length;
+    });
+    if (t.work.length) h += '<h3 class="ph">Show your work</h3><ol class="key" start="' + n + '">' + t.work.map(function (i) { return '<li>' + fmt(r[f.id + ':' + i] || '?') + '</li>'; }).join('') + '</ol>';
+    if (t.calc.length) h += '<h3 class="ph">Calculations</h3><ol class="key one" start="' + (n + t.work.length) + '">' + t.calc.map(function (x) { return '<li>' + esc(x.a) + '</li>'; }).join('') + '</ol>';
+    if (t.steps) h += '<h3 class="ph">Scientific method, textbook wording (2 points each)</h3><ol class="key one">' + w.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol><p class="note">' + esc(w.stepsNote) + '</p>';
+    if (f.id === 'sci' && t.sa.length) h += '<h3 class="ph">Short answer (2 points each)</h3><ol class="key one" type="A" start="2">' + t.sa.map(function (k) { return '<li>' + esc(w.sa[k][1]) + '</li>'; }).join('') + '</ol>';
+    if (t.graph) h += '<h3 class="ph">Graph (10 points)</h3><p class="note">' + esc(w.graphKey) + '</p>';
     if (w.spell) h += '<h3 class="ph">Spelling words to read aloud</h3><ol class="key">' + w.spell.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>';
     if (w.rubric) h += '<h3 class="ph">Grading the written parts</h3><p class="note">' + esc(w.rubric) + '</p>';
     V.innerHTML = h + '</div>';
     V.onclick = function (e) {
       if (e.target.closest('[data-pp]')) return window.print();
-      if (e.target.closest('[data-score]')) { scoreFor = {fid: f.id, n: n + t.work.length + t.calc.length}; return go('parent'); }
+      if (e.target.closest('[data-score]')) { scoreFor = {fid: f.id, n: pts}; return go('parent'); }
       if (e.target.closest('[data-back]')) return startPrint(f.id);
     };
   }).catch(function () { var m = document.getElementById('fpKm'); if (m) m.textContent = 'Couldn\'t reach the score server.'; else V.innerHTML = '<p style="margin-top:16px">Couldn\'t reach the score server.</p>'; });
