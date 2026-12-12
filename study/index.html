@@ -386,7 +386,7 @@ function buildPT(f) {
     var gm = pickTest(f, 15, used, function (it) { return it[0] === 'mix' && it[1] === 'm' && !isTF(it) && !isMatch(it); }); gm = gm.concat(pickTest(f, 30 - gm.length, used, function (it) { return it[0] !== 'mix' && it[1] === 'm' && !isTF(it) && !isMatch(it) && !/^Which pair/.test(it[2]); }));
     sec('mc', 'Multiple choice (1 point each)', 'Read all four choices before you answer.', shuffle(gm));
     var gt = pickTest(f, 12, used, function (it) { return it[0] === 'mix' && isTF(it); }); gt = gt.concat(pickTest(f, 20 - gt.length, used, function (it) { return it[0] !== 'mix' && isTF(it); }));
-    sec('tf', 'True or false (1 point each)', 'Bubble A for True and B for False. Most of these are true: don\'t mark False just because it sounds unfamiliar.', shuffle(gt));
+    sec('tf', 'True or false (1 point each)', 'Bubble A for True and B for False. One wrong word or number makes the whole statement false.', shuffle(gt));
     t.wr = [0, 1, 2];
   } else {
     if (f.id === 'math') {
