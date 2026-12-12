@@ -188,7 +188,7 @@ function mastery(f) {
   return {n: n, today: td};
 }
 function upNext(f, n) { return weakest(f, Object.keys(f.topics).length).filter(function (t) { var s = tstat(f.id, t); return !s.mastered || s.due; }).slice(0, n); }
-function list(f, ts) { return ts.map(function (t) { return f.topics[t]; }).join(', '); }
+function list(f, ts) { return ts.map(function (t) { return f.topics[t]; }).join(' · '); }
 function testLine(f) {
   var p = S.pf[f.id];
   if (!p) return 'Printed test: no score yet. Target ' + TARGET + '%.';
@@ -536,7 +536,7 @@ function drawParent(r) {
       .catch(function () { m.textContent = 'Couldn\'t reach the score server.'; });
   };
 }
-function tile(v, lab, sub) { return '<div class="tile"><div class="big2">' + v + '</div><div class="small">' + lab + '</div>' + (sub ? '<div class="up">' + esc(sub) + '</div>' : '') + '</div>'; }
+function tile(v, lab, sub) { return '<div class="tile"><div class="big2">' + v + '</div><div class="small">' + lab + '</div>' + (sub ? '<div class="' + (/^\+/.test(sub) ? 'up' : 'small') + '">' + esc(sub) + '</div>' : '') + '</div>'; }
 rpc('fp_bank').then(function (b) { BANK = b; nav('home'); return refresh(); }).then(function () { if (!run) home(); })
   .catch(function () { V.innerHTML = '<p style="margin-top:16px">Can\'t reach the practice server. Check the internet connection, then reload this page.</p>'; });
 })();
