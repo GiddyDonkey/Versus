@@ -91,7 +91,7 @@ function strong(f) {
 }
 function weakest(f, n) {
   return Object.keys(f.topics).map(function (t) { var s = tstat(f.id, t); return {t: t, s: s}; })
-    .sort(function (a, b) { return (a.s.mastered - b.s.mastered) || (b.s.due - a.s.due) || (a.s.prog - b.s.prog) || (b.s.misses - a.s.misses) || String(a.s.last_day || '').localeCompare(String(b.s.last_day || '')); })
+    .sort(function (a, b) { return (a.s.mastered - b.s.mastered) || (b.s.due - a.s.due) || ((b.t === 'redo') - (a.t === 'redo')) || (a.s.prog - b.s.prog) || (b.s.misses - a.s.misses) || String(a.s.last_day || '').localeCompare(String(b.s.last_day || '')); })
     .slice(0, n).map(function (x) { return x.t; });
 }
 function names(f, ts) { var a = ts.map(function (t) { return f.topics[t]; }); return a.join(' plus '); }
