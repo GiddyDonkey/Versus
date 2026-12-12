@@ -290,7 +290,7 @@ function focusTopic(f) {
   return nx || null;
 }
 function progLine(name, n10, ok10) {
-  return n10 >= 10 ? name + ': ' + ok10 + ' of your last 10 right.' : name + ': ' + ok10 + ' right out of ' + n10 + ' so far.';
+  return n10 >= 10 ? name + ': ' + ok10 + ' of your last 10 right.' : n10 ? name + ': ' + ok10 + ' right out of ' + n10 + ' so far.' : name + ': not started yet.';
 }
 var GOAL = 'Goal: 8 of your last 10 right, ending on 3 in a row.';
 function startChunk(fid) {
@@ -306,7 +306,7 @@ function startChunk(fid) {
   function show() {
     if (k >= qs.length || doneEarly) return end();
     if (t && !reviewed && tstat(f.id, t).weak) { reviewed = true; return reviewCard(f, t, show); }
-    var label = t ? f.name + ' · ' + (prog.n10 >= 10 ? prog.ok10 + ' of last 10 right' : prog.ok10 + ' right of ' + prog.n10) + ' (goal 8 of 10)' : f.name + ' mixed review';
+    var label = t ? f.name + ' · ' + (prog.n10 >= 10 ? prog.ok10 + ' of last 10 right' : prog.n10 ? prog.ok10 + ' right of ' + prog.n10 : 'just starting') + ' (goal 8 of 10)' : f.name + ' mixed review';
     ask({f: f, i: qs[k], k: k, n: qs.length, label: label, mode: 'chunk',
       onDone: function (ok, sure, fast, r) {
         var i = qs[k], got = ok && sure && !fast;
