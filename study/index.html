@@ -366,7 +366,7 @@ function runners() {
   return [['Usain Bolt', '9.58'], ['Carl Lewis', '9.92'], ['Forrest Gump', '11.75'], ['Ricky Bobby', '13.40']].map(function (r, i) { return {lane: i + 1, name: r[0], time: r[1], stops: i === 3}; });
 }
 function buildPT(f) {
-  var used = {}, w = WR[f.id] || {}, t = {no: Math.random().toString(36).slice(2, 6).toUpperCase(), day: laToday(), secs: [], work: [], calc: [], sa: [], wr: [], steps: false, graph: null};
+  var used = {}, w = WR[f.id] || {}, t = {v: 3, no: Math.random().toString(36).slice(2, 6).toUpperCase(), day: laToday(), secs: [], work: [], calc: [], sa: [], wr: [], steps: false, graph: null};
   function sec(kind, title, note, ids, extra) { if (ids.length) { var s = {kind: kind, title: title, note: note, items: ids.map(function (i) { return mcEntry(f, i); })}; for (var k in extra || {}) s[k] = extra[k]; t.secs.push(s); } }
   if (f.id === 'sci') {
     var mcOK = function (it) { return it[1] === 'm' && !isTF(it); };
@@ -401,7 +401,7 @@ function buildPT(f) {
 }
 var L = 'ABCDEFGH';
 function ptPts(t) { return t.secs.reduce(function (a, s) { return a + s.items.length; }, 0) + t.work.length + t.calc.length; }
-function ptOK(f, t) { return t && t.secs && t.secs.every(function (s) { return s.items.every(function (x) { return f.items[x.i]; }); }); }
+function ptOK(f, t) { return t && t.v === 3 && t.secs && t.secs.every(function (s) { return s.items.every(function (x) { return f.items[x.i]; }); }); }
 function ptPaper(f, t) {
   var w = WR[f.id] || {}, h = '', part = 1, n = 1, pts = ptPts(t);
   h += '<div class="paper"><h2 style="margin:0 0 4px">' + esc(f.name) + ' practice final</h2>' +
