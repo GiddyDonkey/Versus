@@ -47,7 +47,7 @@
 #fp .win{background:#e3f6ec;border:2px solid var(--ok);border-radius:10px;padding:10px 14px;font-weight:600;color:var(--ok)}
 #fp .sbar{position:relative;height:12px;border-radius:6px;background:var(--line);margin:8px 0}#fp .sbar i{display:block;height:100%;border-radius:6px;background:var(--hot)}#fp .sbar b{position:absolute;top:-4px;width:3px;height:20px;background:var(--ink);margin-left:-1px}
 #fp .lab2{font-size:14px;margin-top:10px}
-#fp .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:10px}#fp .tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}#fp .big2{font:700 30px/1.1 "Space Grotesk",sans-serif}
+#fp .teach{margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--card);border:1px solid var(--line)}#fp .rv{margin:6px 0 0;padding-left:20px}#fp .rv li{margin:4px 0}#fp .tt{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}#fp .tt th,#fp .tt td{text-align:left;padding:4px 6px;border-top:1px solid var(--line)}#fp .tt .dn{color:var(--bad)}#fp button:disabled{opacity:.55;cursor:default}#fp .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:10px}#fp .tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}#fp .big2{font:700 30px/1.1 "Space Grotesk",sans-serif}
 #fp .chart{display:flex;align-items:flex-end;gap:8px;height:150px}#fp .chart .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}#fp .chart i{display:block;width:100%;max-width:44px;background:var(--ok);border-radius:6px 6px 0 0;min-height:2px}#fp .chart .v{font-size:12px;font-weight:600}#fp .chart .d{font-size:12px;color:var(--mute);margin-top:4px}
 #fp .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#fp .chip{font-size:12px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);background:var(--card)}#fp .chip.on{background:var(--ok);border-color:var(--ok);color:#fff}
 #fp input[type=number],#fp select{font:16px Inter,sans-serif;padding:9px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
@@ -109,6 +109,16 @@ function strong(f) {
   return {done: d, total: ks.length, pct: ks.length ? Math.round(100 * d / ks.length) : 0, all: ks.length > 0 && d === ks.length};
 }
 var PRI = ['tmiss', 'miss', 'mix', 'mrt', 'redo', 'trap', 'essay'];
+var REVIEW = {
+  sci: {
+    ch16: ['Atomic number = number of protons. Protons identify the element.', 'In a neutral atom, electrons = protons.', 'Mass number = protons + neutrons. Neutrons = mass number − atomic number. Sodium-23 (atomic number 11): 11 protons, 12 neutrons, 11 electrons.', 'Isotopes: same element, different numbers of neutrons. Carbon-12 has 6 neutrons, carbon-14 has 8.', 'Electrons are 1− and live in the electron cloud, where they are most likely to be found. An electron is more than 1,800 times lighter than a proton.', 'Energy levels hold 2 electrons, then 8. Group 18 barely reacts because its outer level is full.', 'Same group = same number of outer electrons = similar properties (neon and argon).', 'Models: Thomson 1904 = chips in cookie dough; Bohr 1913 = fixed orbits; today = electron cloud model. Moseley 1913 ordered the table by atomic number.', 'Symbols: Na sodium, K potassium, Fe iron, Ag silver, Au gold, Hg mercury, Al aluminum.', 'Group = vertical column. Metalloids (boron, silicon) sit on the stair-step line. Average atomic mass = weighted average of the isotopes.'],
+    ch3: ['Force = a push or pull. Net force = mass × acceleration (F = ma), so a = F ÷ m. 6 N on 12 kg = 0.5 m/s².', 'Weight = mass × 9.8 m/s². A 50-kg girl weighs 490 N. Weight is the gravitational force on an object.', 'Inertia = the tendency to resist a change in motion.', 'Third law: forces come in equal and opposite pairs. The bug and the truck feel the same size force.', 'Free fall = gravity is the only force acting. In orbit, gravity is still about 90 percent as strong, so an 80-kg astronaut still weighs about 700 N.', 'Friction: static friction is larger than sliding friction; rolling friction is between a wheel and the ground.', 'Momentum = mass × velocity (p = m × v).'],
+    people: ['Ibn al-Haytham: founder of scientific methods, father of optics. Proved light ENTERS the eye, correcting Ptolemy.', 'Lord Kelvin: in your textbook, famous for MAKING MODELS (balls in a bowl of jelly). Absolute zero is about −273°C.', 'Newton (Mr. T: born 1643): three laws of motion in Principia (1687), calculus (Fluxions, 1669), first reflecting telescope, white light is all colors. Rival: Hooke.', 'Archimedes: Syracuse, King Hiero\'s crown, Eureka = "I have found it!", buoyant force = weight of fluid displaced, Death Ray in 214 BC.', 'Bernoulli (Swiss): faster fluid, lower pressure. Pascal (French): pressure in a confined fluid spreads equally; hydraulic lifts.', 'Boyle: father of modern chemistry; more pressure, less volume. Charles: hotter gas, more volume; flew the first hydrogen balloon.', 'Dalton (1803): matter is made of atoms. Mendeleev (1869): first periodic table, by atomic MASS; the modern table uses atomic NUMBER.'],
+    mrt: ['Mr. T wants the definition FIRST, then a specific example, then why.', 'The textbook\'s six steps: State the problem, Gather information, Form a hypothesis, Test the hypothesis, Analyze the data, Draw conclusions.', 'SI unit of length: m. Weight = mass × 9.8. Momentum p = m × v.', 'Reference point = what you compare a position to. Buoyant force = the upward push of a fluid.', 'Reduce bias: blind experiments, measurable data, repeat the experiment.'],
+    tmiss: ['Control = the standard you compare results to. Dependent variable = changes when others change. Model = represents an idea, event or object.', 'Density = mass per unit volume. SI length unit = m.', 'Solid has the highest density; gas has the highest kinetic energy. Stored energy = potential energy.', 'Airfoil: faster air on top = LOWER pressure. Pascal: F in/A in = F out/A out. Boyle: balloon grows as outside pressure drops.', 'Vinegar = solution. Tyndall effect: light through low-fat milk; it also makes sunsets colorful. Vegetable oil is NOT a colloid.', 'Conservation of mass: wood burning in a campfire. Roller coasters: STEEL.', 'First NFL Thanksgiving teams: Lions and Bears.'],
+    redo: ['Bernoulli: faster fluid, lower pressure (airplane lift).', 'Pascal: pressure in a confined fluid is passed equally everywhere (car brakes, hydraulic lift).', 'Boyle: pressure up, volume down. Charles: temperature up, volume up.', 'Kelvin in your book = models. Absolute zero is 0 K, about −273°C, not 0°C. Water freezes at 273 K, not 32.', 'Ibn al-Haytham: light enters the eye; founder of scientific methods.']
+  }
+};
 function pri(t) { var i = PRI.indexOf(t); return i < 0 ? 99 : i; }
 function weakest(f, n) {
   return Object.keys(f.topics).map(function (t) { var s = tstat(f.id, t); return {t: t, s: s}; })
@@ -121,7 +131,7 @@ function last(fid, i) { return S.last[fid + ':' + i]; }
 function freshness(fid, i) {
   var l = last(fid, i), today = S.today || laToday();
   if (!l) return 0;                         // never seen
-  if (l[1] === today && !l[0]) return 9;    // missed today: not again today
+  if (l[1] === today && !l[0]) return 0.5;  // missed today: bring it back
   if (!l[0]) return 1;                      // missed before today
   if (!l[2]) return 2;                      // right but guessed
   return l[1] === today ? 6 : 3;            // right and sure; today is stale
@@ -202,12 +212,12 @@ function home() {
   V.innerHTML = '<p class="small" style="margin-top:16px">' + pick(ROBOT) + '</p>' +
     (offline ? '<p class="small" style="color:var(--bad)">Can\'t reach the score server right now. Check the internet connection, then reload.</p>' : '') +
     (S.bonus_avail > 0 ? '<div class="row" style="margin:10px 0"><button type="button" class="pri" data-bonus>Bonus round unlocked</button></div>' : '') +
-    '<p class="small" style="margin:10px 0 8px">Pick a class. Mark each answer <b>Sure</b> or <b>Guessing</b>; only sure, right answers score. Practice keeps feeding you up-next topics for as long as you study. Bonus round every 10.</p>' +
+    '<p class="small" style="margin:10px 0 8px">Pick a class. Take your time: answers under 4 seconds don\'t count. <b>Sure</b> and right is +1, <b>Sure</b> and wrong is −1, and <b>Guessing</b> is 0, so only tap Sure when you know it. Every miss shows the answer and comes back. Bonus round every 10.</p>' +
     '<div class="grid">' + BANK.map(function (f) {
       var c = strong(f), m = mastery(f), nx = upNext(f, 2);
       return '<div class="card"><h3>' + esc(f.name) + '</h3><div class="small">Final: ' + dateLabel(f.date) + '</div>' +
         '<div class="bar ok"><i style="width:' + c.pct + '%"></i></div>' +
-        '<div class="small"><b>' + c.done + ' of ' + c.total + ' topics strong</b> · ' + m.n + ' questions mastered' + (m.today ? ' <span class="up">+' + m.today + ' today</span>' : '') + '</div>' +
+        '<div class="small"><b>' + c.done + ' of ' + c.total + ' topics strong</b> · ' + m.n + ' right answers' + (m.today ? ' <span class="up">+' + m.today + ' today</span>' : '') + '</div>' +
         '<div class="small">' + (nx.length ? 'Up next: ' + esc(list(f, nx)) : 'Every topic strong. Fresh questions keep it sharp.') + '</div>' +
         '<div class="small">' + testLine(f) + '</div>' +
         '<div class="row" style="margin-top:12px"><button type="button" class="pri" data-chunk="' + f.id + '">Practice</button><button type="button" data-pt="' + f.id + '">Print a test</button></div></div>';
@@ -232,53 +242,65 @@ function ask(opts) {
       : '<input type="text" id="fpWi" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer">') +
     '<div class="row" style="margin-top:14px" id="fpAct">' + (sureUI ? '<button type="button" class="pri" data-s="1">I\'m sure</button><button type="button" data-s="0">Guessing</button>' : '<button type="button" class="pri" data-s="1">Check</button>') + '</div>' +
     '<div id="fpFb" class="fb" aria-live="polite"></div><div class="row" style="margin-top:12px"><button type="button" id="fpNx" hidden>Next</button></div></div>';
-  var fb = document.getElementById('fpFb'), inp = document.getElementById('fpWi');
+  var fb = document.getElementById('fpFb'), inp = document.getElementById('fpWi'), t0 = Date.now();
   if (inp) { inp.focus(); inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(true); } }); }
   V.onclick = function (e) {
     var o = e.target.closest('[data-o]');
     if (o && !done) { chosen = choices[+o.dataset.o]; V.querySelectorAll('[data-o]').forEach(function (x) { x.setAttribute('aria-pressed', x === o ? 'true' : 'false'); }); return; }
     var s = e.target.closest('[data-s]'); if (s) submit(s.dataset.s === '1');
-    if (e.target.closest('#fpNx')) opts.onNext();
+    var nb = e.target.closest('#fpNx'); if (nb && !nb.disabled) opts.onNext();
   };
   function submit(sure) {
     if (done) return;
     var val = type === 'm' ? chosen : norm(inp.value);
     if (!val) { fb.className = 'fb'; fb.textContent = type === 'm' ? 'Pick an answer first.' : 'Type an answer first.'; return; }
     done = true; fb.className = 'fb'; fb.textContent = 'Checking…';
-    var args = {p_qid: f.id + ':' + opts.i, p_answer: val, p_device: dev, p_sure: sure};
+    var args = {p_qid: f.id + ':' + opts.i, p_answer: val, p_device: dev, p_sure: sure, p_ms: Date.now() - t0};
     if (opts.pf) args.p_pf = opts.pf;
     rpc('fp_check', args).then(function (r) {
       var ok = !!r.ok;
       document.getElementById('fpAct').hidden = true;
       S.last[f.id + ':' + opts.i] = [ok, S.today || laToday(), sure];
       if (type === 'm') V.querySelectorAll('[data-o]').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); var v = choices[+x.dataset.o]; if (v === r.answer) x.classList.add('right'); else if (v === val && !ok) x.classList.add('wrong'); });
-      fb.className = 'fb ' + (ok ? 'ok' : 'no');
+      var fast = !!r.fast, delta = +r.delta || 0, hold = 0;
+      fb.className = 'fb ' + (ok && !fast ? 'ok' : 'no');
+      var teach = '<div class="teach"><b>The answer:</b> ' + fmt(cap(r.answer)) + '.' + (r.fact ? '<br>' + esc(r.fact) : '<br><span class="small">Say it to yourself: ' + fmt(it[2].replace(/^True or false: /, '').replace(/[:?]\s*$/, '')) + ' → ' + fmt(r.answer) + '</span>') + '</div>';
       if (opts.mode === 'final') fb.innerHTML = ok ? 'Right.' : 'Not this time. The answer: ' + fmt(cap(r.answer)) + '.';
+      else if (fast) { fb.innerHTML = 'Too fast to count: under 4 seconds earns nothing. Read the whole question and every choice first.' + (ok ? '' : teach); hold = ok ? 2 : 6; }
       else if (ok && sure) fb.innerHTML = 'Right. +1';
-      else if (ok) fb.innerHTML = 'Right, but guesses earn no points and don\'t build the topic. You\'ll see this topic again.';
-      else fb.innerHTML = 'Not this time. The answer: ' + fmt(cap(r.answer)) + '. A different question on this topic is coming.';
-      if (ok && sure) { S.points += 1; S.today_sure += 1; if (S.points % 10 === 0) S.bonus_avail += 1; head(); }
-      var nx = document.getElementById('fpNx'); nx.hidden = false; nx.focus();
-      opts.onDone(ok, sure);
+      else if (ok) fb.innerHTML = 'Right, but guesses earn no points and don\'t build the topic.';
+      else { fb.innerHTML = 'Not this time.' + (sure ? ' You marked it Sure, so that costs a point (−1).' : '') + teach + '<div class="small" style="margin-top:6px">This one comes back in a few questions.</div>'; hold = 6; }
+      if (delta) { S.points = Math.max(0, S.points + delta); if (delta > 0) { S.today_sure += 1; if (S.points % 10 === 0) S.bonus_avail += 1; } head(); }
+      var nx = document.getElementById('fpNx'); nx.hidden = false;
+      if (hold) { nx.disabled = true; var left = hold; nx.textContent = 'Next (' + left + ')'; var tm = setInterval(function () { left--; if (left <= 0) { clearInterval(tm); nx.disabled = false; nx.textContent = 'Next'; nx.focus(); } else nx.textContent = 'Next (' + left + ')'; }, 1000); }
+      else nx.focus();
+      opts.onDone(ok, sure, fast);
     }).catch(function () { done = false; fb.className = 'fb no'; fb.textContent = 'Couldn\'t reach the score server. Check the internet connection and try again.'; });
   }
 }
 // ---- practice chunk ----
 function startChunk(fid) {
-  var f = F(fid), qs = buildChunk(f, CHUNK), k = 0, right = 0, extra = 0, used = {}, before = {};
+  var f = F(fid), qs = buildChunk(f, CHUNK), k = 0, right = 0, extra = 0, used = {}, before = {}, rq = {}, fastRun = 0, reviewed = {}, loc = {};
   Object.keys(f.topics).forEach(function (t) { before[t] = tstat(f.id, t).mastered; });
   if (qs.length < 3) qs = buildFinal(f, CHUNK);
   qs.forEach(function (i) { used[i] = 1; });
   if (!qs.length) { V.innerHTML = '<p style="margin-top:16px">Loading more ' + esc(f.name) + ' questions didn\'t work. Go back and try again.</p>'; return; }
   run = {fid: fid}; lastAct = Date.now(); wasAway = false;
+  function weakNow(t) { var s = tstat(f.id, t), l = loc[t]; return s.weak || (l && l.n >= 4 && l.ok * 2 < l.n); }
   function show() {
     if (k >= qs.length) return end();
+    var t = f.items[qs[k]][0];
+    if (!reviewed[t] && weakNow(t)) { reviewed[t] = 1; return reviewCard(f, t, show); }
     ask({f: f, i: qs[k], k: k, n: qs.length, label: f.name, mode: 'chunk',
-      onDone: function (ok, sure) {
-        if (ok && sure) right++;
-        if (!ok && extra < 5) { var t = f.items[qs[k]][0], p = poolFor(f, t, used); if (p.length) { used[p[0].i] = 1; qs.push(p[0].i); extra++; } }
+      onDone: function (ok, sure, fast) {
+        var tt = f.items[qs[k]][0]; loc[tt] = loc[tt] || {n: 0, ok: 0};
+        if (!fast) { loc[tt].n++; if (ok && sure) loc[tt].ok++; }
+        fastRun = fast ? fastRun + 1 : 0;
+        if (ok && sure && !fast) right++;
+        if (!ok && !rq[qs[k]]) { rq[qs[k]] = 1; qs.splice(Math.min(qs.length, k + 4), 0, qs[k]); }
+        if (!ok && extra < 5) { var p = poolFor(f, tt, used); if (p.length) { used[p[0].i] = 1; qs.push(p[0].i); extra++; } }
       },
-      onNext: function () { k++; show(); }});
+      onNext: function () { k++; if (fastRun >= 3) { fastRun = 0; return slowDown(show); } show(); }});
   }
   function end() {
     flush(); run = null; V.onclick = null;
@@ -286,11 +308,11 @@ function startChunk(fid) {
     refresh().then(function () {
       var c = strong(f), m = mastery(f), nx = upNext(f, 2);
       var won = Object.keys(f.topics).filter(function (t) { return !before[t] && tstat(f.id, t).mastered; });
-      var praise = right >= qs.length - 1 ? 'Excellent set.' : right >= qs.length * 0.7 ? 'Solid work.' : 'Good effort. Every miss comes back as a new question, which is how it sticks.';
-      V.innerHTML = '<div class="card" style="margin-top:16px"><h2 style="margin-top:0">' + right + ' of ' + qs.length + ' right and sure. ' + praise + '</h2>' +
+      var praise = right >= qs.length * 0.8 ? 'Excellent set.' : right >= qs.length * 0.6 ? 'Solid work.' : 'Keep at it. Read each one slowly; that\'s how it sticks.';
+      V.innerHTML = '<div class="card" style="margin-top:16px"><h2 style="margin-top:0">' + right + ' of ' + qs.length + ' right and sure. ' + praise + '</h2><p class="small">Each miss already came back once, and it will come back again next time.</p>' +
         (won.length ? '<p class="win">New strong topic' + (won.length > 1 ? 's' : '') + ': ' + esc(list(f, won)) + '!</p>' : '') +
         '<div class="bar ok"><i style="width:' + c.pct + '%"></i></div>' +
-        '<p>' + esc(f.name) + ': ' + c.done + ' of ' + c.total + ' topics strong · ' + m.n + ' questions mastered' + (m.today ? ' <span class="up">+' + m.today + ' today</span>' : '') + '</p>' +
+        '<p>' + esc(f.name) + ': ' + c.done + ' of ' + c.total + ' topics strong · ' + m.n + ' right answers' + (m.today ? ' <span class="up">+' + m.today + ' today</span>' : '') + '</p>' +
         '<p><b>Up next:</b> ' + (nx.length ? esc(list(f, nx)) : 'fresh questions from every topic to keep it sharp') + '.</p>' +
         '<div class="row"><button type="button" class="pri" data-go2="chunk">Keep going</button>' +
         (S.bonus_avail > 0 ? '<button type="button" data-bonus>Bonus round unlocked</button>' : '') +
@@ -554,6 +576,33 @@ function parent() {
   rpc('fp_parent', {p_code: code}).then(drawParent).catch(function () { V.innerHTML = '<p style="margin-top:16px">Couldn\'t reach the score server.</p>'; });
 }
 function mins(s) { return Math.round(s / 60); }
+function ttable(f, ts) {
+  var rows = ts.filter(function (x) { return x.final === f.id && f.topics[x.topic]; }).sort(function (a, b) { return a.ok / a.n - b.ok / b.n; });
+  if (!rows.length) return '';
+  return '<table class="tt"><thead><tr><th>Topic</th><th>Right</th><th>Sec per answer</th><th>Sure but wrong</th></tr></thead><tbody>' + rows.map(function (x) {
+    var pc = Math.round(100 * x.ok / x.n);
+    return '<tr><td>' + esc(f.topics[x.topic]) + '</td><td class="' + (pc >= 80 ? 'up' : pc < 50 ? 'dn' : '') + '">' + pc + '% (' + x.ok + '/' + x.n + ')</td><td>' + (x.secs == null ? '–' : x.secs + (x.fast ? ' · ' + x.fast + ' too fast' : '')) + '</td><td>' + x.sw + '</td></tr>'; }).join('') + '</tbody></table>';
+}
+function reviewCard(f, t, cont) {
+  V.onclick = null;
+  var facts = (REVIEW[f.id] || {})[t] || [];
+  V.innerHTML = '<div class="card" style="margin-top:16px"><h2 style="margin-top:0">Quick review: ' + esc(f.topics[t]) + '</h2><p class="small">This topic is under 50% right lately, so new questions here wait until you read this.</p>' +
+    (facts.length ? '<ul class="rv">' + facts.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + '<div id="fpRm"></div>' +
+    '<div class="row" style="margin-top:12px"><button type="button" class="pri" id="fpRg" disabled>Got it (12)</button></div></div>';
+  rpc('fp_review', {p_final: f.id, p_topic: t}).then(function (r) {
+    if (!r || !r.length) return;
+    var el = document.getElementById('fpRm'); if (!el) return;
+    el.innerHTML = '<h3>Ones you missed</h3><ul class="rv">' + r.map(function (x) { var it = f.items[+x[0].split(':')[1]]; return it ? '<li>' + fmt(it[2].replace(/^True or false: /, '')) + ' → <b>' + fmt(x[1]) + '</b></li>' : ''; }).join('') + '</ul>';
+  }).catch(function () {});
+  var b = document.getElementById('fpRg'), left = 12, tm = setInterval(function () { left--; if (left <= 0) { clearInterval(tm); b.disabled = false; b.textContent = 'Got it'; } else b.textContent = 'Got it (' + left + ')'; }, 1000);
+  b.onclick = function () { if (!b.disabled) cont(); };
+}
+function slowDown(cont) {
+  V.onclick = null;
+  V.innerHTML = '<div class="card" style="margin-top:16px"><h2 style="margin-top:0">Slow down a little.</h2><p>Three answers in a row came in under 4 seconds, so they didn\'t count. Read the whole question and every choice, then answer.</p><div class="row"><button type="button" class="pri" id="fpSl" disabled>Back to it (10)</button></div></div>';
+  var b = document.getElementById('fpSl'), left = 10, tm = setInterval(function () { left--; if (left <= 0) { clearInterval(tm); b.disabled = false; b.textContent = 'Back to it'; } else b.textContent = 'Back to it (' + left + ')'; }, 1000);
+  b.onclick = function () { if (!b.disabled) cont(); };
+}
 function drawParent(r) {
   var st = r.state; S = st; head();
   var name = function (id) { var f = F(id); return f ? f.name : id; };
@@ -564,11 +613,11 @@ function drawParent(r) {
   var wk = [];
   for (var k = 6; k >= 0; k--) { var dt = new Date(Date.now() - k * 864e5).toLocaleDateString('en-CA', {timeZone: 'America/Los_Angeles'}); wk.push({d: dt, m: mins(act[dt] || 0)}); }
   var mx = Math.max(30, Math.max.apply(null, wk.map(function (x) { return x.m; })));
-  var lines = ['Finals practice, ' + today, 'Questions mastered: ' + tot + ' (+' + totToday + ' today). Focused today: ' + mins(act[today] || 0) + ' min. Days practiced: ' + (st.days_practiced || 0) + '. Points: ' + st.points + '.'];
-  BANK.forEach(function (f) { var c = strong(f), m = mastery(f), nx = upNext(f, 3); lines.push(f.name + ': ' + c.done + ' of ' + c.total + ' topics strong, ' + m.n + ' questions mastered. ' + testLine(f) + (nx.length ? ' Up next: ' + list(f, nx) + '.' : '')); });
+  var lines = ['Finals practice, ' + today, 'Right answers: ' + tot + ' (+' + totToday + ' today). Focused today: ' + mins(act[today] || 0) + ' min. Days practiced: ' + (st.days_practiced || 0) + '. Points: ' + st.points + '.'];
+  BANK.forEach(function (f) { var c = strong(f), m = mastery(f), nx = upNext(f, 3); lines.push(f.name + ': ' + c.done + ' of ' + c.total + ' topics strong, ' + m.n + ' right answers. ' + testLine(f) + (nx.length ? ' Up next: ' + list(f, nx) + '.' : '')); });
   var sum = lines.join('\n');
   var h = '<div class="tiles" style="margin-top:16px">' +
-    tile(tot, 'questions mastered', totToday ? '+' + totToday + ' today' : '') + tile(mins(act[today] || 0), 'focused minutes today', away[today] ? mins(away[today]) + ' min away (' + aways[today] + 'x)' : '') +
+    tile(tot, 'right answers', totToday ? '+' + totToday + ' today' : '') + tile(mins(act[today] || 0), 'focused minutes today', away[today] ? mins(away[today]) + ' min away (' + aways[today] + 'x)' : '') +
     tile(st.days_practiced || 0, 'days practiced', '') + tile(st.points, 'points', st.bonus_points ? '+' + st.bonus_points + ' bonus' : '') + '</div>' +
     '<h2>Focused minutes, last 7 days</h2><div class="card"><div class="chart">' + wk.map(function (x) {
       return '<div class="col"><span class="v">' + (x.m || '') + '</span><i style="height:' + Math.round(100 * x.m / mx) + '%"></i><span class="d">' + new Date(x.d + 'T12:00:00').toLocaleDateString('en-US', {weekday: 'short'}) + '</span></div>'; }).join('') + '</div></div>' +
@@ -576,17 +625,17 @@ function drawParent(r) {
       var c = strong(f), m = mastery(f), nx = upNext(f, 3), p = S.pf[f.id];
       return '<div class="card"><h3>' + esc(f.name) + '</h3><div class="small">Final: ' + dateLabel(f.date) + '</div>' +
         '<div class="lab2">Topics strong: <b>' + c.done + ' of ' + c.total + '</b></div><div class="bar ok"><i style="width:' + c.pct + '%"></i></div>' +
-        '<div class="small">' + m.n + ' questions mastered' + (m.today ? ' <span class="up">+' + m.today + ' today</span>' : '') + '</div>' +
+        '<div class="small">' + m.n + ' right answers' + (m.today ? ' <span class="up">+' + m.today + ' today</span>' : '') + '</div>' +
         '<div class="lab2">Printed test: <b>' + (p ? p.latest + '%' : 'not taken') + '</b>' + (p && p.count > 1 ? ' (best ' + p.best + '%)' : '') + ' · target ' + TARGET + '%</div>' + scoreBar(f) +
         '<div class="chips">' + Object.keys(f.topics).map(function (t) { var s = tstat(f.id, t);
-          return '<span class="chip' + (s.mastered ? ' on' : '') + '">' + (s.mastered ? '✓ ' : '') + esc(f.topics[t]) + (s.mastered ? '' : ' · ' + s.prog + '/3') + '</span>'; }).join('') + '</div>' +
-        '<div class="small" style="margin-top:6px">' + (nx.length ? '<b>Up next:</b> ' + esc(list(f, nx)) : 'Every topic strong.') + '</div></div>';
+          return '<span class="chip' + (s.mastered ? ' on' : '') + '">' + (s.mastered ? '✓ ' : '') + esc(f.topics[t]) + (s.n10 ? ' · ' + s.acc + '% of last ' + s.n10 : '') + '</span>'; }).join('') + '</div>' +
+        '<div class="small" style="margin-top:6px">' + (nx.length ? '<b>Up next:</b> ' + esc(list(f, nx)) : 'Every topic strong.') + '</div>' + ttable(f, r.tstats || []) + '</div>';
     }).join('') + '</div>' +
     '<h2>Enter a printed test score</h2><div class="card"><form id="fpSf" class="row"><select id="fpSc" aria-label="Class">' + BANK.map(function (f) { return '<option value="' + f.id + '"' + (scoreFor && scoreFor.fid === f.id ? ' selected' : '') + '>' + esc(f.name) + '</option>'; }).join('') + '</select>' +
     '<input type="number" id="fpSr" min="0" placeholder="Right" aria-label="Number right" style="width:90px"> <span>of</span> <input type="number" id="fpSn" min="1" placeholder="Total" aria-label="Total" style="width:90px" value="' + (scoreFor ? scoreFor.n : '') + '"><button class="pri">Save score</button></form><p class="small" id="fpSm" style="margin-top:8px">Use the Part 1 (and Part 2, if it has show-your-work or calculations) total from the answer key.</p>' +
     (r.pfs.length ? '<div class="small" style="margin-top:6px">' + r.pfs.slice(0, 8).map(function (p) { return esc(name(p.final)) + ' ' + p.pct + '% (' + p.okn + ' of ' + p.n + '), ' + esc(new Date(p.at).toLocaleDateString('en-US', {timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric'})); }).join('<br>') + '</div>' : '') + '</div>' +
     '<details style="margin-top:18px"><summary class="small">Text summary to copy</summary><div class="card" style="margin-top:8px"><pre id="fpSum" style="white-space:pre-wrap;margin:0;font:14px/1.5 Inter,sans-serif;background:none;border:0;padding:0;color:inherit">' + esc(sum) + '</pre><div class="row" style="margin-top:10px"><button type="button" id="fpCp">Copy summary</button><span class="small" id="fpCpm"></span></div></div></details>' +
-    '<p class="small" style="margin-top:12px">A topic turns strong after 3 different questions in a row marked Sure and answered right; a miss starts it over. A question counts as mastered when his latest answer to it was Sure and right. Strong topics come back the next day for one fresh check.</p>';
+    '<p class="small" style="margin-top:12px">A topic is strong at 80% or better (Sure and right) over its last 10 answers, from at least 3 different questions, and it is checked again the next day. Answers under 4 seconds count for nothing. Sure and wrong costs a point. Right answers counts questions whose latest answer was Sure and right.</p>';
   V.innerHTML = h;
   scoreFor = null;
   document.getElementById('fpCp').onclick = function () { var el = document.getElementById('fpCpm');
