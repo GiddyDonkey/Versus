@@ -212,13 +212,13 @@ function home() {
   V.innerHTML = '<p class="small" style="margin-top:16px">' + pick(ROBOT) + '</p>' +
     (offline ? '<p class="small" style="color:var(--bad)">Can\'t reach the score server right now. Check the internet connection, then reload.</p>' : '') +
     (S.bonus_avail > 0 ? '<div class="row" style="margin:10px 0"><button type="button" class="pri" data-bonus>Bonus round unlocked</button></div>' : '') +
-    '<p class="small" style="margin:10px 0 8px">Pick a class. Take your time: answers under 4 seconds don\'t count. <b>Sure</b> and right is +1, <b>Sure</b> and wrong is −1, and <b>Guessing</b> is 0, so only tap Sure when you know it. Every miss shows the answer and comes back. Bonus round every 10.</p>' +
+    '<p class="small" style="margin:10px 0 8px">Pick a class. Practice stays on one topic until you get 8 of your last 10 right, ending on 3 in a row; every miss comes back until you get it. Take your time: answers under 4 seconds don\'t count. <b>Sure</b> and right is +1, <b>Sure</b> and wrong is −1, and <b>Guessing</b> is 0, so only tap Sure when you know it. Bonus round every 10.</p>' +
     '<div class="grid">' + BANK.map(function (f) {
-      var c = strong(f), m = mastery(f), nx = upNext(f, 2);
+      var c = strong(f), m = mastery(f), fo = focusTopic(f);
       return '<div class="card"><h3>' + esc(f.name) + '</h3><div class="small">Final: ' + dateLabel(f.date) + '</div>' +
         '<div class="bar ok"><i style="width:' + c.pct + '%"></i></div>' +
         '<div class="small"><b>' + c.done + ' of ' + c.total + ' topics strong</b> · ' + m.n + ' right answers' + (m.today ? ' <span class="up">+' + m.today + ' today</span>' : '') + '</div>' +
-        '<div class="small">' + (nx.length ? 'Up next: ' + esc(list(f, nx)) : 'Every topic strong. Fresh questions keep it sharp.') + '</div>' +
+        '<div class="small">' + (fo ? '<b>Working on:</b> ' + esc(f.topics[fo]) + ' · ' + esc(progLine('', tstat(f.id, fo).n10 || 0, tstat(f.id, fo).prog || 0).replace(/^: /, '')) : 'Every topic strong. Mixed review keeps it sharp.') + '</div>' +
         '<div class="small">' + testLine(f) + '</div>' +
         '<div class="row" style="margin-top:12px"><button type="button" class="pri" data-chunk="' + f.id + '">Practice</button><button type="button" data-pt="' + f.id + '">Print a test</button></div></div>';
     }).join('') + '</div>';
@@ -268,37 +268,57 @@ function ask(opts) {
       if (opts.mode === 'final') fb.innerHTML = ok ? 'Right.' : 'Not this time. The answer: ' + fmt(cap(r.answer)) + '.';
       else if (fast) { fb.innerHTML = 'Too fast to count: under 4 seconds earns nothing. Read the whole question and every choice first.' + (ok ? '' : teach); hold = ok ? 2 : 6; }
       else if (ok && sure) fb.innerHTML = 'Right. +1';
-      else if (ok) fb.innerHTML = 'Right, but guesses earn no points and don\'t build the topic.';
+      else if (ok) fb.innerHTML = 'Right, but guesses earn no points and don\'t count toward the goal. It comes back so you can lock it in.';
       else { fb.innerHTML = 'Not this time.' + (sure ? ' You marked it Sure, so that costs a point (−1).' : '') + teach + '<div class="small" style="margin-top:6px">This one comes back in a few questions.</div>'; hold = 6; }
       if (delta) { S.points = Math.max(0, S.points + delta); if (delta > 0) { S.today_sure += 1; if (S.points % 10 === 0) S.bonus_avail += 1; } head(); }
       var nx = document.getElementById('fpNx'); nx.hidden = false;
       if (hold) { nx.disabled = true; var left = hold; nx.textContent = 'Next (' + left + ')'; var tm = setInterval(function () { left--; if (left <= 0) { clearInterval(tm); nx.disabled = false; nx.textContent = 'Next'; nx.focus(); } else nx.textContent = 'Next (' + left + ')'; }, 1000); }
       else nx.focus();
-      opts.onDone(ok, sure, fast);
+      opts.onDone(ok, sure, fast, r);
     }).catch(function () { done = false; fb.className = 'fb no'; fb.textContent = 'Couldn\'t reach the score server. Check the internet connection and try again.'; });
   }
 }
-// ---- practice chunk ----
+// ---- practice: one topic at a time until it is strong ----
+function focusTopic(f) {
+  var key = 'fp-focus-' + f.id, saved = null, ks = Object.keys(f.topics);
+  try { saved = localStorage.getItem(key); } catch (e) {}
+  function open(t) { var s = tstat(f.id, t); return !s.mastered || s.due; }
+  if (saved && f.topics[saved] && open(saved)) return saved;
+  var due = ks.filter(function (t) { return tstat(f.id, t).due; });
+  var nx = due.length ? due[0] : weakest(f, ks.length).filter(function (t) { return !tstat(f.id, t).mastered; })[0];
+  try { if (nx) localStorage.setItem(key, nx); else localStorage.removeItem(key); } catch (e) {}
+  return nx || null;
+}
+function progLine(name, n10, ok10) {
+  return n10 >= 10 ? name + ': ' + ok10 + ' of your last 10 right.' : name + ': ' + ok10 + ' right out of ' + n10 + ' so far.';
+}
+var GOAL = 'Goal: 8 of your last 10 right, ending on 3 in a row.';
 function startChunk(fid) {
-  var f = F(fid), qs = buildChunk(f, CHUNK), k = 0, right = 0, extra = 0, used = {}, before = {}, rq = {}, fastRun = 0, reviewed = {}, loc = {};
-  Object.keys(f.topics).forEach(function (t) { before[t] = tstat(f.id, t).mastered; });
-  if (qs.length < 3) qs = buildFinal(f, CHUNK);
+  var f = F(fid), t = focusTopic(f), s0 = t ? tstat(f.id, t) : null;
+  var recheck = !!(s0 && s0.mastered && s0.due), used = {}, qs;
+  if (t) qs = poolFor(f, t, used).slice(0, recheck ? 3 : 10).map(function (x) { return x.i; });
+  else qs = buildFinal(f, CHUNK);
   qs.forEach(function (i) { used[i] = 1; });
   if (!qs.length) { V.innerHTML = '<p style="margin-top:16px">Loading more ' + esc(f.name) + ' questions didn\'t work. Go back and try again.</p>'; return; }
+  var k = 0, right = 0, tries = {}, sibs = 0, fastRun = 0, reviewed = false, doneEarly = false;
+  var prog = t ? {n10: s0.n10 || 0, ok10: s0.prog || 0, strong: s0.mastered} : null;
   run = {fid: fid}; lastAct = Date.now(); wasAway = false;
-  function weakNow(t) { var s = tstat(f.id, t), l = loc[t]; return s.weak || (l && l.n >= 4 && l.ok * 2 < l.n); }
   function show() {
-    if (k >= qs.length) return end();
-    var t = f.items[qs[k]][0];
-    if (!reviewed[t] && weakNow(t)) { reviewed[t] = 1; return reviewCard(f, t, show); }
-    ask({f: f, i: qs[k], k: k, n: qs.length, label: f.name, mode: 'chunk',
-      onDone: function (ok, sure, fast) {
-        var tt = f.items[qs[k]][0]; loc[tt] = loc[tt] || {n: 0, ok: 0};
-        if (!fast) { loc[tt].n++; if (ok && sure) loc[tt].ok++; }
+    if (k >= qs.length || doneEarly) return end();
+    if (t && !reviewed && tstat(f.id, t).weak) { reviewed = true; return reviewCard(f, t, show); }
+    var label = t ? f.name + ' · ' + (prog.n10 >= 10 ? prog.ok10 + ' of last 10 right' : prog.ok10 + ' right of ' + prog.n10) + ' (goal 8 of 10)' : f.name + ' mixed review';
+    ask({f: f, i: qs[k], k: k, n: qs.length, label: label, mode: 'chunk',
+      onDone: function (ok, sure, fast, r) {
+        var i = qs[k], got = ok && sure && !fast;
         fastRun = fast ? fastRun + 1 : 0;
-        if (ok && sure && !fast) right++;
-        if (!ok && !rq[qs[k]]) { rq[qs[k]] = 1; qs.splice(Math.min(qs.length, k + 4), 0, qs[k]); }
-        if (!ok && extra < 5) { var p = poolFor(f, tt, used); if (p.length) { used[p[0].i] = 1; qs.push(p[0].i); extra++; } }
+        if (r && r.n10 != null && t) prog = {n10: r.n10, ok10: r.ok10, strong: r.strong};
+        if (got) right++;
+        else {
+          tries[i] = (tries[i] || 0) + 1;
+          if (tries[i] <= 3) qs.splice(Math.min(qs.length, k + 3), 0, i);
+          if (tries[i] === 1 && sibs < 4) { var p = poolFor(f, f.items[i][0], used); if (p.length) { used[p[0].i] = 1; qs.push(p[0].i); sibs++; } }
+        }
+        if (t && prog.strong && !recheck && got) doneEarly = true;
       },
       onNext: function () { k++; if (fastRun >= 3) { fastRun = 0; return slowDown(show); } show(); }});
   }
@@ -306,15 +326,21 @@ function startChunk(fid) {
     flush(); run = null; V.onclick = null;
     V.innerHTML = '<p style="margin-top:16px">Saving…</p>';
     refresh().then(function () {
-      var c = strong(f), m = mastery(f), nx = upNext(f, 2);
-      var won = Object.keys(f.topics).filter(function (t) { return !before[t] && tstat(f.id, t).mastered; });
-      var praise = right >= qs.length * 0.8 ? 'Excellent set.' : right >= qs.length * 0.6 ? 'Solid work.' : 'Keep at it. Read each one slowly; that\'s how it sticks.';
-      V.innerHTML = '<div class="card" style="margin-top:16px"><h2 style="margin-top:0">' + right + ' of ' + qs.length + ' right and sure. ' + praise + '</h2><p class="small">Each miss already came back once, and it will come back again next time.</p>' +
-        (won.length ? '<p class="win">New strong topic' + (won.length > 1 ? 's' : '') + ': ' + esc(list(f, won)) + '!</p>' : '') +
-        '<div class="bar ok"><i style="width:' + c.pct + '%"></i></div>' +
-        '<p>' + esc(f.name) + ': ' + c.done + ' of ' + c.total + ' topics strong · ' + m.n + ' right answers' + (m.today ? ' <span class="up">+' + m.today + ' today</span>' : '') + '</p>' +
-        '<p><b>Up next:</b> ' + (nx.length ? esc(list(f, nx)) : 'fresh questions from every topic to keep it sharp') + '.</p>' +
-        '<div class="row"><button type="button" class="pri" data-go2="chunk">Keep going</button>' +
+      var h, btn = 'Next round', s = t ? tstat(f.id, t) : null;
+      if (t && s.mastered) {
+        try { localStorage.removeItem('fp-focus-' + f.id); } catch (e) {}
+        var nx = focusTopic(f);
+        h = '<h2 style="margin-top:0">' + esc(f.topics[t]) + (recheck ? ' is still strong. Nice recall.' : ' is strong! 8 or more of your last 10 right, ending on 3 in a row.') + '</h2>' +
+          (nx ? '<p><b>Next topic:</b> ' + esc(f.topics[nx]) + '. ' + esc(progLine('So far', tstat(f.id, nx).n10 || 0, tstat(f.id, nx).prog || 0)) + '</p>' : '<p>Every ' + esc(f.name) + ' topic is strong. Mixed review keeps it sharp.</p>');
+        btn = nx ? 'Start ' + f.topics[nx] : 'Mixed review';
+      } else if (t) {
+        h = '<h2 style="margin-top:0">' + esc(progLine(f.topics[t], s.n10 || 0, s.prog || 0)) + '</h2><p>' + GOAL + '</p>' +
+          '<p>Next round stays on ' + esc(f.topics[t]) + ', starting with the ones you missed. Every miss comes back until you get it right.</p>';
+      } else {
+        h = '<h2 style="margin-top:0">' + right + ' of ' + qs.length + ' right and sure.</h2><p>Mixed review across every ' + esc(f.name) + ' topic.</p>';
+      }
+      V.innerHTML = '<div class="card" style="margin-top:16px">' + h +
+        '<div class="row"><button type="button" class="pri" data-go2="chunk">' + esc(btn) + '</button>' +
         (S.bonus_avail > 0 ? '<button type="button" data-bonus>Bonus round unlocked</button>' : '') +
         '<button type="button" data-home>Back to classes</button></div></div>';
       V.onclick = function (e) { var b = e.target.closest('[data-go2]'); if (b) return go(b.dataset.go2, fid); if (e.target.closest('[data-bonus]')) return go('bonus'); if (e.target.closest('[data-home]')) go('home'); };
@@ -635,7 +661,7 @@ function drawParent(r) {
     '<input type="number" id="fpSr" min="0" placeholder="Right" aria-label="Number right" style="width:90px"> <span>of</span> <input type="number" id="fpSn" min="1" placeholder="Total" aria-label="Total" style="width:90px" value="' + (scoreFor ? scoreFor.n : '') + '"><button class="pri">Save score</button></form><p class="small" id="fpSm" style="margin-top:8px">Use the Part 1 (and Part 2, if it has show-your-work or calculations) total from the answer key.</p>' +
     (r.pfs.length ? '<div class="small" style="margin-top:6px">' + r.pfs.slice(0, 8).map(function (p) { return esc(name(p.final)) + ' ' + p.pct + '% (' + p.okn + ' of ' + p.n + '), ' + esc(new Date(p.at).toLocaleDateString('en-US', {timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric'})); }).join('<br>') + '</div>' : '') + '</div>' +
     '<details style="margin-top:18px"><summary class="small">Text summary to copy</summary><div class="card" style="margin-top:8px"><pre id="fpSum" style="white-space:pre-wrap;margin:0;font:14px/1.5 Inter,sans-serif;background:none;border:0;padding:0;color:inherit">' + esc(sum) + '</pre><div class="row" style="margin-top:10px"><button type="button" id="fpCp">Copy summary</button><span class="small" id="fpCpm"></span></div></div></details>' +
-    '<p class="small" style="margin-top:12px">A topic is strong at 80% or better (Sure and right) over its last 10 answers, from at least 3 different questions, and it is checked again the next day. Answers under 4 seconds count for nothing. Sure and wrong costs a point. Right answers counts questions whose latest answer was Sure and right.</p>';
+    '<p class="small" style="margin-top:12px">Practice stays on one topic at a time. A topic is strong when 8 of its last 10 answers were Sure and right, the last 3 in a row, from at least 3 different questions; only then does the next topic open. Strong topics get a 3-question check the next day, and a miss there reopens them. Answers under 4 seconds count for nothing. Sure and wrong costs a point. Right answers counts questions whose latest answer was Sure and right.</p>';
   V.innerHTML = h;
   scoreFor = null;
   document.getElementById('fpCp').onclick = function () { var el = document.getElementById('fpCpm');
