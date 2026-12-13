@@ -283,11 +283,12 @@ function focusTopic(f) {
   var key = 'fp-focus-' + f.id, saved = null, ks = Object.keys(f.topics);
   try { saved = localStorage.getItem(key); } catch (e) {}
   function open(t) { var s = tstat(f.id, t); return !s.mastered || s.due; }
-  var first = ['rules'].filter(function (t) { return f.topics[t] && open(t); })[0];
-  if (first) { try { localStorage.setItem(key, first); } catch (e) {} return first; }
-  if (saved && f.topics[saved] && open(saved)) return saved;
-  var due = ks.filter(function (t) { return tstat(f.id, t).due; });
-  var nx = due.length ? due[0] : weakest(f, ks.length).filter(function (t) { return !tstat(f.id, t).mastered; })[0];
+  // the five science rules are mixed into every round, not drilled as a typing-only round
+  var mixed = f.id === 'sci' && f.topics.rules ? ks.filter(function (t) { return t !== 'rules'; }) : ks;
+  if (saved && f.topics[saved] && open(saved) && mixed.indexOf(saved) >= 0) return saved;
+  var due = mixed.filter(function (t) { return tstat(f.id, t).due; });
+  var nx = due.length ? due[0] : weakest(f, ks.length).filter(function (t) { return mixed.indexOf(t) >= 0 && !tstat(f.id, t).mastered; })[0];
+  if (!nx && mixed.length < ks.length && open('rules')) nx = 'rules';
   try { if (nx) localStorage.setItem(key, nx); else localStorage.removeItem(key); } catch (e) {}
   return nx || null;
 }
@@ -295,10 +296,29 @@ function progLine(name, n10, ok10) {
   return n10 >= 10 ? name + ': ' + ok10 + ' of your last 10 right.' : n10 ? name + ': ' + ok10 + ' right out of ' + n10 + ' so far.' : name + ': not started yet.';
 }
 var GOAL = 'Goal: 8 of your last 10 right, ending on 3 in a row.';
+function typed(f, i) { return f.items[i][1] !== 'm'; }
+function isTF(f, i) { var o = f.items[i][3]; return o && o.length === 2 && String(o[0]).toLowerCase() === 'true'; }
+// Science rounds: mostly multiple choice and true/false, at most 1 typed answer from the topic,
+// 1 true/false from the review test, and 2 of the five rules while they aren't strong yet.
+function sciRound(f, t, used, recheck) {
+  var pool = poolFor(f, t, used), mc = [], ty = [], out = [];
+  pool.forEach(function (x) { (typed(f, x.i) ? ty : mc).push(x.i); });
+  var want = recheck ? 3 : 7;
+  out = mc.slice(0, want - (ty.length ? 1 : 0)).concat(ty.slice(0, 1));
+  for (var j = 0; out.length < want && j < ty.length; j++) if (out.indexOf(ty[j]) < 0) out.push(ty[j]);
+  out.forEach(function (i) { used[i] = 1; });
+  if (!recheck) {
+    if (t !== 'mrt' && f.topics.mrt) { var tf = poolFor(f, 'mrt', used).filter(function (x) { return isTF(f, x.i); })[0]; if (tf) { used[tf.i] = 1; out.push(tf.i); } }
+    if (f.topics.rules) { var rs = tstat(f.id, 'rules'); if (!rs.mastered || rs.due) poolFor(f, 'rules', used).slice(0, 2).forEach(function (x) { used[x.i] = 1; out.push(x.i); }); }
+    var fill = poolFor(f, t, used).filter(function (x) { return !typed(f, x.i); });
+    for (var k2 = 0; out.length < 10 && k2 < fill.length; k2++) { used[fill[k2].i] = 1; out.push(fill[k2].i); }
+  }
+  return shuffle(out);
+}
 function startChunk(fid) {
   var f = F(fid), t = focusTopic(f), s0 = t ? tstat(f.id, t) : null;
   var recheck = !!(s0 && s0.mastered && s0.due), used = {}, qs;
-  if (t) qs = poolFor(f, t, used).slice(0, recheck ? 3 : 10).map(function (x) { return x.i; });
+  if (t) qs = f.id === 'sci' && t !== 'rules' ? sciRound(f, t, used, recheck) : poolFor(f, t, used).slice(0, recheck ? 3 : 10).map(function (x) { return x.i; });
   else qs = buildFinal(f, CHUNK);
   qs.forEach(function (i) { used[i] = 1; });
   if (!qs.length) { V.innerHTML = '<p style="margin-top:16px">Loading more ' + esc(f.name) + ' questions didn\'t work. Go back and try again.</p>'; return; }
@@ -313,14 +333,14 @@ function startChunk(fid) {
       onDone: function (ok, sure, fast, r) {
         var i = qs[k], got = ok && sure && !fast;
         fastRun = fast ? fastRun + 1 : 0;
-        if (r && r.n10 != null && t) prog = {n10: r.n10, ok10: r.ok10, strong: r.strong};
+        if (r && r.n10 != null && t && f.items[i][0] === t) prog = {n10: r.n10, ok10: r.ok10, strong: r.strong};
         if (got) right++;
         else {
           tries[i] = (tries[i] || 0) + 1;
           if (tries[i] <= 3) qs.splice(Math.min(qs.length, k + 3), 0, i);
           if (tries[i] === 1 && sibs < 4) { var p = poolFor(f, f.items[i][0], used); if (p.length) { used[p[0].i] = 1; qs.push(p[0].i); sibs++; } }
         }
-        if (t && prog.strong && !recheck && got) doneEarly = true;
+        if (t && prog.strong && !recheck && got && f.items[i][0] === t) doneEarly = true;
       },
       onNext: function () { k++; if (fastRun >= 3) { fastRun = 0; return slowDown(show); } show(); }});
   }
