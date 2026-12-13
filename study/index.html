@@ -212,7 +212,8 @@ function home() {
   V.innerHTML = '<p class="small" style="margin-top:16px">' + pick(ROBOT) + '</p>' +
     (offline ? '<p class="small" style="color:var(--bad)">Can\'t reach the score server right now. Check the internet connection, then reload.</p>' : '') +
     (S.bonus_avail > 0 ? '<div class="row" style="margin:10px 0"><button type="button" class="pri" data-bonus>Bonus round unlocked</button></div>' : '') +
-    '<p class="small" style="margin:10px 0 8px">Pick a class. Practice stays on one topic until you get 8 of your last 10 right, ending on 3 in a row; every miss comes back until you get it. Take your time: answers under 4 seconds don\'t count. <b>Sure</b> and right is +1, <b>Sure</b> and wrong is −1, and <b>Guessing</b> is 0, so only tap Sure when you know it. Bonus round every 10.</p>' +
+    '<p class="small" style="margin:10px 0 8px">Pick a class. Each round is 15 questions from across the whole class, and misses come back later. <b>Sure</b> and right is +1, <b>Sure</b> and wrong is −1, and <b>Guessing</b> is 0, so only tap Sure when you know it. Bonus round every 10.</p>' +
+    '<div class="row" style="margin:0 0 10px">' + choiceBtn() + '</div>' +
     '<div class="grid">' + BANK.map(function (f) {
       var c = strong(f), m = mastery(f), fo = focusTopic(f);
       return '<div class="card"><h3>' + esc(f.name) + '</h3><div class="small">Final: ' + dateLabel(f.date) + '</div>' +
@@ -227,6 +228,7 @@ function home() {
     if ((b = e.target.closest('[data-chunk]'))) return go('chunk', b.dataset.chunk);
     if ((b = e.target.closest('[data-pt]'))) return go('print', b.dataset.pt);
     if (e.target.closest('[data-bonus]')) return go('bonus');
+    if (e.target.closest('[data-choice]')) { setChoiceOnly(!choiceOnly()); return home(); }
   };
 }
 // ---- one question ----
@@ -316,6 +318,9 @@ function sciRound(f, t, used, recheck) {
   return shuffle(out);
 }
 var ROUND = 15, GAP = 40;
+function choiceOnly() { try { return localStorage.getItem('fp-choice') === '1'; } catch (e) { return false; } }
+function setChoiceOnly(v) { try { localStorage.setItem('fp-choice', v ? '1' : '0'); } catch (e) {} }
+function choiceBtn() { var on = choiceOnly(); return '<button type="button" data-choice' + (on ? ' class="pri"' : '') + '>' + (on ? 'Typed questions skipped · tap to bring them back' : 'Skip typed and writing questions') + '</button>'; }
 function getLog(fid) { var l = null; try { l = JSON.parse(localStorage.getItem('fp-log-' + fid) || 'null'); } catch (e) {} return l && l.at ? l : {n: 0, at: {}}; }
 function putLog(fid, l) { try { localStorage.setItem('fp-log-' + fid, JSON.stringify(l)); } catch (e) {} }
 // Broad rounds: questions spread across every topic, new ones first, nothing repeated inside a round.
@@ -323,14 +328,15 @@ function putLog(fid, l) { try { localStorage.setItem('fp-log-' + fid, JSON.strin
 function broadRound(f) {
   var log = getLog(f.id), used = {}, out = [], nTyped = 0;
   var sci = f.id === 'sci' && f.topics.rules, cap = sci ? 2 : 5;
-  function ok(i) { return !used[i] && (log.at[i] == null || log.n - log.at[i] >= GAP); }
+  var co = choiceOnly();
+  function ok(i) { return !used[i] && !(co && typed(f, i)) && (log.at[i] == null || log.n - log.at[i] >= GAP); }
   function rank(i) { var l = last(f.id, i), today = S.today || laToday(); if (!l) return 0; if (!l[0]) return 9; if (!l[2]) return 1; return l[1] === today ? 4 : 2; }
   function add(i) { used[i] = 1; out.push(i); if (typed(f, i) && f.items[i][0] !== 'rules') nTyped++; }
   // up to 3 earlier misses, only once they have waited
   var miss = [];
   f.items.forEach(function (it, i) { var l = last(f.id, i); if (l && !l[0] && ok(i) && it[0] !== 'rules' && (l[1] !== (S.today || laToday()) || log.n >= GAP)) miss.push(i); });
   shuffle(miss).slice(0, 3).forEach(add);
-  if (sci) { var rs = tstat(f.id, 'rules'); if (!rs.mastered || rs.due) shuffle(f.items.map(function (x, i) { return i; }).filter(function (i) { return f.items[i][0] === 'rules' && ok(i); })).slice(0, 2).forEach(add); }
+  if (sci && !co) { var rs = tstat(f.id, 'rules'); if (!rs.mastered || rs.due) shuffle(f.items.map(function (x, i) { return i; }).filter(function (i) { return f.items[i][0] === 'rules' && ok(i); })).slice(0, 2).forEach(add); }
   var ks = shuffle(Object.keys(f.topics).filter(function (t) { return !(sci && t === 'rules'); })), byT = {};
   ks.forEach(function (t) { byT[t] = f.items.map(function (x, i) { return i; }).filter(function (i) { return f.items[i][0] === t && rank(i) < 9; }).map(function (i) { return {i: i, r: rank(i) + Math.random()}; }).sort(function (x, y) { return x.r - y.r; }); });
   var guard = 0;
@@ -347,18 +353,32 @@ function broadRound(f) {
   return shuffle(out);
 }
 function startChunk(fid) {
-  var f = F(fid), qs = broadRound(f), k = 0, right = 0;
-  if (!qs.length) qs = buildFinal(f, ROUND);
+  var f = F(fid), qs = broadRound(f), k = 0, right = 0, answered = false;
+  if (!qs.length) qs = buildFinal(f, ROUND).filter(function (i) { return !(choiceOnly() && typed(f, i)); });
   if (!qs.length) { V.innerHTML = '<p style="margin-top:16px">Loading more ' + esc(f.name) + ' questions didn\'t work. Go back and try again.</p>'; return; }
   run = {fid: fid}; lastAct = Date.now(); wasAway = false;
   function show() {
     if (k >= qs.length) return end();
+    answered = false;
     ask({f: f, i: qs[k], k: k, n: qs.length, label: f.name + ' · question ' + (k + 1) + ' of ' + qs.length, mode: 'chunk',
       onDone: function (ok, sure) {
+        answered = true;
         var log = getLog(f.id); log.n++; log.at[qs[k]] = log.n; putLog(f.id, log);
         if (ok && sure) right++;
       },
       onNext: function () { k++; show(); }});
+    var bar = document.createElement('div'); bar.className = 'row'; bar.style.margin = '10px 0 0'; bar.innerHTML = choiceBtn();
+    V.insertBefore(bar, V.firstChild);
+    bar.querySelector('[data-choice]').addEventListener('click', function onTog(e) {
+      e.stopPropagation();
+      var on = !choiceOnly(); setChoiceOnly(on);
+      if (on) {
+        var cur = qs[k], skipCur = typed(f, cur) && !answered;
+        qs = qs.slice(0, k + 1).concat(qs.slice(k + 1).filter(function (i) { return !typed(f, i); }));
+        if (skipCur) { qs.splice(k, 1); return show(); }
+      }
+      bar.innerHTML = choiceBtn(); bar.querySelector('[data-choice]').addEventListener('click', onTog);
+    });
   }
   function end() {
     flush(); run = null; V.onclick = null;
