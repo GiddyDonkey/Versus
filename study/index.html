@@ -336,9 +336,9 @@ function startChunk(fid) {
         if (r && r.n10 != null && t && f.items[i][0] === t) prog = {n10: r.n10, ok10: r.ok10, strong: r.strong};
         if (got) right++;
         else {
+          // a miss comes back once, at the end of the round; after that it waits for the next round
           tries[i] = (tries[i] || 0) + 1;
-          if (tries[i] <= 3) qs.splice(Math.min(qs.length, k + 3), 0, i);
-          if (tries[i] === 1 && sibs < 4) { var p = poolFor(f, f.items[i][0], used); if (p.length) { used[p[0].i] = 1; qs.push(p[0].i); sibs++; } }
+          if (tries[i] === 1) qs.push(i);
         }
         if (t && prog.strong && !recheck && got && f.items[i][0] === t) doneEarly = true;
       },
@@ -357,7 +357,7 @@ function startChunk(fid) {
         btn = nx ? 'Start ' + f.topics[nx] : 'Mixed review';
       } else if (t) {
         h = '<h2 style="margin-top:0">' + esc(progLine(f.topics[t], s.n10 || 0, s.prog || 0)) + '</h2><p>' + GOAL + '</p>' +
-          '<p>Next round stays on ' + esc(f.topics[t]) + ', starting with the ones you missed. Every miss comes back until you get it right.</p>';
+          '<p>Next round stays on ' + esc(f.topics[t]) + ', starting with the ones you missed.</p>';
       } else {
         h = '<h2 style="margin-top:0">' + right + ' of ' + qs.length + ' right and sure.</h2><p>Mixed review across every ' + esc(f.name) + ' topic.</p>';
       }
