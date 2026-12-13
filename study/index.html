@@ -268,8 +268,8 @@ function ask(opts) {
       if (opts.mode === 'final') fb.innerHTML = ok ? 'Right.' : 'Not this time. The answer: ' + fmt(cap(r.answer)) + '.';
       else if (fast) { fb.innerHTML = 'Too fast to count: under 4 seconds earns nothing. Read the whole question and every choice first.' + (ok ? '' : teach); hold = ok ? 2 : 6; }
       else if (ok && sure) fb.innerHTML = type === 'k' ? 'Right: you have the key words. +1<div class="teach"><b>Word for word:</b> ' + fmt(r.answer) + '</div>' : 'Right. +1';
-      else if (ok) fb.innerHTML = 'Right, but guesses earn no points and don\'t count toward the goal. It comes back so you can lock it in.';
-      else { fb.innerHTML = 'Not this time.' + (sure ? ' You marked it Sure, so that costs a point (−1).' : '') + teach + '<div class="small" style="margin-top:6px">This one comes back in a few questions.</div>'; hold = 6; }
+      else if (ok) fb.innerHTML = 'Right, but guesses earn no points and don\'t count toward the goal.';
+      else { fb.innerHTML = 'Not this time.' + (sure ? ' You marked it Sure, so that costs a point (−1).' : '') + teach + '<div class="small" style="margin-top:6px">You\'ll see this one again later.</div>'; hold = 2; }
       if (delta) { S.points = Math.max(0, S.points + delta); if (delta > 0) { S.today_sure += 1; if (S.points % 10 === 0) S.bonus_avail += 1; } head(); }
       var nx = document.getElementById('fpNx'); nx.hidden = false;
       if (hold) { nx.disabled = true; var left = hold; nx.textContent = 'Next (' + left + ')'; var tm = setInterval(function () { left--; if (left <= 0) { clearInterval(tm); nx.disabled = false; nx.textContent = 'Next'; nx.focus(); } else nx.textContent = 'Next (' + left + ')'; }, 1000); }
@@ -315,54 +315,60 @@ function sciRound(f, t, used, recheck) {
   }
   return shuffle(out);
 }
+var ROUND = 15, GAP = 40;
+function getLog(fid) { var l = null; try { l = JSON.parse(localStorage.getItem('fp-log-' + fid) || 'null'); } catch (e) {} return l && l.at ? l : {n: 0, at: {}}; }
+function putLog(fid, l) { try { localStorage.setItem('fp-log-' + fid, JSON.stringify(l)); } catch (e) {} }
+// Broad rounds: questions spread across every topic, new ones first, nothing repeated inside a round.
+// A question answered recently waits until about 40 other questions in the class have gone by.
+function broadRound(f) {
+  var log = getLog(f.id), used = {}, out = [], nTyped = 0;
+  var sci = f.id === 'sci' && f.topics.rules, cap = sci ? 2 : 5;
+  function ok(i) { return !used[i] && (log.at[i] == null || log.n - log.at[i] >= GAP); }
+  function rank(i) { var l = last(f.id, i), today = S.today || laToday(); if (!l) return 0; if (!l[0]) return 9; if (!l[2]) return 1; return l[1] === today ? 4 : 2; }
+  function add(i) { used[i] = 1; out.push(i); if (typed(f, i) && f.items[i][0] !== 'rules') nTyped++; }
+  // up to 3 earlier misses, only once they have waited
+  var miss = [];
+  f.items.forEach(function (it, i) { var l = last(f.id, i); if (l && !l[0] && ok(i) && it[0] !== 'rules' && (l[1] !== (S.today || laToday()) || log.n >= GAP)) miss.push(i); });
+  shuffle(miss).slice(0, 3).forEach(add);
+  if (sci) { var rs = tstat(f.id, 'rules'); if (!rs.mastered || rs.due) shuffle(f.items.map(function (x, i) { return i; }).filter(function (i) { return f.items[i][0] === 'rules' && ok(i); })).slice(0, 2).forEach(add); }
+  var ks = shuffle(Object.keys(f.topics).filter(function (t) { return !(sci && t === 'rules'); })), byT = {};
+  ks.forEach(function (t) { byT[t] = f.items.map(function (x, i) { return i; }).filter(function (i) { return f.items[i][0] === t && rank(i) < 9; }).map(function (i) { return {i: i, r: rank(i) + Math.random()}; }).sort(function (x, y) { return x.r - y.r; }); });
+  var guard = 0;
+  while (out.length < ROUND && guard++ < 50) {
+    var before = out.length;
+    ks.forEach(function (t) {
+      if (out.length >= ROUND) return;
+      var q = byT[t];
+      for (var j = 0; j < q.length; j++) { var i = q[j].i; if (!ok(i)) continue; if (typed(f, i) && nTyped >= cap) continue; add(i); q.splice(j, 1); break; }
+    });
+    if (out.length === before) break;
+  }
+  if (out.length < ROUND) { log.at = {}; putLog(f.id, log); } // ran out of fresh questions: let everything back in next time
+  return shuffle(out);
+}
 function startChunk(fid) {
-  var f = F(fid), t = focusTopic(f), s0 = t ? tstat(f.id, t) : null;
-  var recheck = !!(s0 && s0.mastered && s0.due), used = {}, qs;
-  if (t) qs = f.id === 'sci' && t !== 'rules' ? sciRound(f, t, used, recheck) : poolFor(f, t, used).slice(0, recheck ? 3 : 10).map(function (x) { return x.i; });
-  else qs = buildFinal(f, CHUNK);
-  qs.forEach(function (i) { used[i] = 1; });
+  var f = F(fid), qs = broadRound(f), k = 0, right = 0;
+  if (!qs.length) qs = buildFinal(f, ROUND);
   if (!qs.length) { V.innerHTML = '<p style="margin-top:16px">Loading more ' + esc(f.name) + ' questions didn\'t work. Go back and try again.</p>'; return; }
-  var k = 0, right = 0, tries = {}, sibs = 0, fastRun = 0, reviewed = false, doneEarly = false;
-  var prog = t ? {n10: s0.n10 || 0, ok10: s0.prog || 0, strong: s0.mastered} : null;
   run = {fid: fid}; lastAct = Date.now(); wasAway = false;
   function show() {
-    if (k >= qs.length || doneEarly) return end();
-    if (t && !reviewed && tstat(f.id, t).weak) { reviewed = true; return reviewCard(f, t, show); }
-    var label = t ? f.name + ' · ' + (prog.n10 >= 10 ? prog.ok10 + ' of last 10 right' : prog.n10 ? prog.ok10 + ' right of ' + prog.n10 : 'just starting') + ' (goal 8 of 10)' : f.name + ' mixed review';
-    ask({f: f, i: qs[k], k: k, n: qs.length, label: label, mode: 'chunk',
-      onDone: function (ok, sure, fast, r) {
-        var i = qs[k], got = ok && sure && !fast;
-        fastRun = fast ? fastRun + 1 : 0;
-        if (r && r.n10 != null && t && f.items[i][0] === t) prog = {n10: r.n10, ok10: r.ok10, strong: r.strong};
-        if (got) right++;
-        else {
-          // a miss comes back once, at the end of the round; after that it waits for the next round
-          tries[i] = (tries[i] || 0) + 1;
-          if (tries[i] === 1) qs.push(i);
-        }
-        if (t && prog.strong && !recheck && got && f.items[i][0] === t) doneEarly = true;
+    if (k >= qs.length) return end();
+    ask({f: f, i: qs[k], k: k, n: qs.length, label: f.name + ' · question ' + (k + 1) + ' of ' + qs.length, mode: 'chunk',
+      onDone: function (ok, sure) {
+        var log = getLog(f.id); log.n++; log.at[qs[k]] = log.n; putLog(f.id, log);
+        if (ok && sure) right++;
       },
-      onNext: function () { k++; if (fastRun >= 3) { fastRun = 0; return slowDown(show); } show(); }});
+      onNext: function () { k++; show(); }});
   }
   function end() {
     flush(); run = null; V.onclick = null;
     V.innerHTML = '<p style="margin-top:16px">Saving…</p>';
     refresh().then(function () {
-      var h, btn = 'Next round', s = t ? tstat(f.id, t) : null;
-      if (t && s.mastered) {
-        try { localStorage.removeItem('fp-focus-' + f.id); } catch (e) {}
-        var nx = focusTopic(f);
-        h = '<h2 style="margin-top:0">' + esc(f.topics[t]) + (recheck ? ' is still strong. Nice recall.' : ' is strong! 8 or more of your last 10 right, ending on 3 in a row.') + '</h2>' +
-          (nx ? '<p><b>Next topic:</b> ' + esc(f.topics[nx]) + '. ' + esc(progLine('So far', tstat(f.id, nx).n10 || 0, tstat(f.id, nx).prog || 0)) + '</p>' : '<p>Every ' + esc(f.name) + ' topic is strong. Mixed review keeps it sharp.</p>');
-        btn = nx ? 'Start ' + f.topics[nx] : 'Mixed review';
-      } else if (t) {
-        h = '<h2 style="margin-top:0">' + esc(progLine(f.topics[t], s.n10 || 0, s.prog || 0)) + '</h2><p>' + GOAL + '</p>' +
-          '<p>Next round stays on ' + esc(f.topics[t]) + ', starting with the ones you missed.</p>';
-      } else {
-        h = '<h2 style="margin-top:0">' + right + ' of ' + qs.length + ' right and sure.</h2><p>Mixed review across every ' + esc(f.name) + ' topic.</p>';
-      }
-      V.innerHTML = '<div class="card" style="margin-top:16px">' + h +
-        '<div class="row"><button type="button" class="pri" data-go2="chunk">' + esc(btn) + '</button>' +
+      var st = strong(f);
+      V.innerHTML = '<div class="card" style="margin-top:16px"><h2 style="margin-top:0">' + right + ' of ' + qs.length + ' right.</h2>' +
+        '<p>Next round moves on to different questions. Misses come back later, after a bunch of other stuff.</p>' +
+        '<p class="small">' + esc(f.name) + ' topics strong: ' + st.done + ' of ' + st.total + '.</p>' +
+        '<div class="row"><button type="button" class="pri" data-go2="chunk">Next round</button>' +
         (S.bonus_avail > 0 ? '<button type="button" data-bonus>Bonus round unlocked</button>' : '') +
         '<button type="button" data-home>Back to classes</button></div></div>';
       V.onclick = function (e) { var b = e.target.closest('[data-go2]'); if (b) return go(b.dataset.go2, fid); if (e.target.closest('[data-bonus]')) return go('bonus'); if (e.target.closest('[data-home]')) go('home'); };
