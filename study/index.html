@@ -335,7 +335,7 @@ function broadRound(f) {
   function add(i) { used[i] = 1; out.push(i); if (typed(f, i) && f.items[i][0] !== 'rules') nTyped++; }
   // up to 3 earlier misses, only once they have waited
   var miss = [];
-  f.items.forEach(function (it, i) { var l = last(f.id, i); if (l && !l[0] && ok(i) && it[0] !== 'rules' && (l[1] !== (S.today || laToday()) || log.n >= GAP)) miss.push(i); });
+  f.items.forEach(function (it, i) { var l = last(f.id, i); if (l && !l[0] && ok(i) && it[0] !== 'rules' && f.topics[it[0]] && (l[1] !== (S.today || laToday()) || log.n >= GAP)) miss.push(i); });
   shuffle(miss).slice(0, 3).forEach(add);
   if (sci && !co) { var rs = tstat(f.id, 'rules'); if (!rs.mastered || rs.due) shuffle(f.items.map(function (x, i) { return i; }).filter(function (i) { return f.items[i][0] === 'rules' && ok(i); })).slice(0, 2).forEach(add); }
   var ks = shuffle(Object.keys(f.topics).filter(function (t) { return !(sci && t === 'rules'); })), byT = {};
@@ -398,7 +398,7 @@ function startChunk(fid) {
   show();
 }
 // ---- printable test ----
-var PT_N = {sh: 90, sci: 40, eng: 38, geo: 65, math: 25};
+var PT_N = {sh: 90, sci: 40, eng: 38, geo: 65, math: 60};
 var WR = {
   sh: {sa: ['Explain the Fall: what Adam and Eve did and what changed because of it.', 'Tell the story of Jacob and Esau: the birthright, the blessing, and how they made peace.', 'Explain the plagues and the first Passover. How does the Passover point to Jesus?', 'Tell the story of David and Goliath and how Saul treated David afterward.', 'Compare the creation stories in Genesis 1 and Genesis 2.', 'Tell the story of Joseph and his brothers, from the robe to Egypt.', 'Explain the Golden Calf: who made it, why, and what Moses did.', 'Tell what Elijah did and how his story ends.'],
        wr: ['Explain the three covenants you studied and how each one points to Jesus.', 'Tell the story of Moses\' life and explain how it points to Jesus.'],
