@@ -319,6 +319,10 @@ function sciRound(f, t, used, recheck) {
   return shuffle(out);
 }
 var ROUND = 15, GAP = 40;
+// From the science chat, Dec 14: skip element symbols; push the Saturday misses (potential energy, distillation,
+// mm vs cm, centripetal example, theory vs law, control vs constant, nationalities).
+var SKIPQ = {sci: [61, 62, 63, 64, 65, 200, 201, 333, 529, 530, 531, 532]};
+var PRIOQ = {sci: [473, 527, 528, 413, 15, 76, 77, 455, 85, 390, 476, 533]};
 function choiceOnly() { try { return localStorage.getItem('fp-choice') === '1'; } catch (e) { return false; } }
 function setChoiceOnly(v) { try { localStorage.setItem('fp-choice', v ? '1' : '0'); } catch (e) {} }
 function choiceBtn() { var on = choiceOnly(); return '<button type="button" data-choice' + (on ? ' class="pri"' : '') + '>' + (on ? 'Typed questions skipped · tap to bring them back' : 'Skip typed and writing questions') + '</button>'; }
@@ -330,13 +334,15 @@ function broadRound(f) {
   var log = getLog(f.id), used = {}, out = [], nTyped = 0;
   var sci = f.id === 'sci' && f.topics.rules, cap = sci ? 2 : 5;
   var co = choiceOnly();
-  function ok(i) { return !used[i] && !(co && typed(f, i)) && (log.at[i] == null || log.n - log.at[i] >= GAP); }
+  var skip = {}; (SKIPQ[f.id] || []).forEach(function (i) { skip[i] = 1; });
+  function ok(i) { return !used[i] && !skip[i] && !(co && typed(f, i)) && (log.at[i] == null || log.n - log.at[i] >= GAP); }
   function rank(i) { var l = last(f.id, i), today = S.today || laToday(); if (!l) return 0; if (!l[0]) return 9; if (!l[2]) return 1; return l[1] === today ? 4 : 2; }
   function add(i) { used[i] = 1; out.push(i); if (typed(f, i) && f.items[i][0] !== 'rules') nTyped++; }
   // up to 3 earlier misses, only once they have waited
   var miss = [];
   f.items.forEach(function (it, i) { var l = last(f.id, i); if (l && !l[0] && ok(i) && it[0] !== 'rules' && f.topics[it[0]] && (l[1] !== (S.today || laToday()) || log.n >= GAP)) miss.push(i); });
   shuffle(miss).slice(0, 3).forEach(add);
+  shuffle((PRIOQ[f.id] || []).filter(function (i) { return f.items[i] && ok(i); })).slice(0, 3).forEach(add);
   if (sci && !co) { var rs = tstat(f.id, 'rules'); if (!rs.mastered || rs.due) shuffle(f.items.map(function (x, i) { return i; }).filter(function (i) { return f.items[i][0] === 'rules' && ok(i); })).slice(0, 2).forEach(add); }
   var ks = shuffle(Object.keys(f.topics).filter(function (t) { return !(sci && t === 'rules'); })), byT = {};
   ks.forEach(function (t) { byT[t] = f.items.map(function (x, i) { return i; }).filter(function (i) { return f.items[i][0] === t && rank(i) < 9; }).map(function (i) { return {i: i, r: rank(i) + Math.random()}; }).sort(function (x, y) { return x.r - y.r; }); });
