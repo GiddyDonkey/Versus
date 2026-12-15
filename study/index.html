@@ -300,7 +300,7 @@ function progLine(name, n10, ok10) {
 }
 var GOAL = 'Goal: 8 of your last 10 right, ending on 3 in a row.';
 function typed(f, i) { return f.items[i][1] !== 'm'; }
-function isTF(f, i) { var o = f.items[i][3]; return o && o.length === 2 && String(o[0]).toLowerCase() === 'true'; }
+function isTFi(f, i) { var o = f.items[i][3]; return o && o.length === 2 && String(o[0]).toLowerCase() === 'true'; }
 // Science rounds: mostly multiple choice and true/false, at most 1 typed answer from the topic,
 // 1 true/false from the review test, and 2 of the five rules while they aren't strong yet.
 function sciRound(f, t, used, recheck) {
@@ -311,7 +311,7 @@ function sciRound(f, t, used, recheck) {
   for (var j = 0; out.length < want && j < ty.length; j++) if (out.indexOf(ty[j]) < 0) out.push(ty[j]);
   out.forEach(function (i) { used[i] = 1; });
   if (!recheck) {
-    if (t !== 'mrt' && f.topics.mrt) { var tf = poolFor(f, 'mrt', used).filter(function (x) { return isTF(f, x.i); })[0]; if (tf) { used[tf.i] = 1; out.push(tf.i); } }
+    if (t !== 'mrt' && f.topics.mrt) { var tf = poolFor(f, 'mrt', used).filter(function (x) { return isTFi(f, x.i); })[0]; if (tf) { used[tf.i] = 1; out.push(tf.i); } }
     if (f.topics.rules) { var rs = tstat(f.id, 'rules'); if (!rs.mastered || rs.due) poolFor(f, 'rules', used).slice(0, 2).forEach(function (x) { used[x.i] = 1; out.push(x.i); }); }
     var fill = poolFor(f, t, used).filter(function (x) { return !typed(f, x.i); });
     for (var k2 = 0; out.length < 10 && k2 < fill.length; k2++) { used[fill[k2].i] = 1; out.push(fill[k2].i); }
@@ -406,7 +406,7 @@ function startChunk(fid) {
   show();
 }
 // ---- printable test ----
-var PT_N = {sh: 90, sci: 40, eng: 38, geo: 65, math: 60};
+var PT_N = {sh: 90, sci: 40, eng: 38, geo: 85, math: 60};
 var WR = {
   sh: {sa: ['Explain the Fall: what Adam and Eve did and what changed because of it.', 'Tell the story of Jacob and Esau: the birthright, the blessing, and how they made peace.', 'Explain the plagues and the first Passover. How does the Passover point to Jesus?', 'Tell the story of David and Goliath and how Saul treated David afterward.', 'Compare the creation stories in Genesis 1 and Genesis 2.', 'Tell the story of Joseph and his brothers, from the robe to Egypt.', 'Explain the Golden Calf: who made it, why, and what Moses did.', 'Tell what Elijah did and how his story ends.'],
        wr: ['Explain the three covenants you studied and how each one points to Jesus.', 'Tell the story of Moses\' life and explain how it points to Jesus.'],
@@ -485,15 +485,12 @@ function buildPT(f) {
     sec('tf', 'True or false (1 point each)', 'On Mr. T\'s Scantron, True is bubble A and False is bubble B.', shuffle(tf));
     t.steps = true; t.rules = true; t.sa = [0, 1, 2, 3, 4, 5, 6, 7, 8]; t.ess = true; t.graph = runners();
   } else if (f.id === 'geo') {
-    var mt = pick(['mix', 'us', 'canada']);
-    var mids = pickTest(f, 15, used, function (it) { return it[0] === mt && isMatch(it); }), bank;
-    while (true) { var b = {}; mids.forEach(function (i) { f.items[i][3].forEach(function (o) { b[o] = 1; }); }); bank = Object.keys(b).sort(function (x, y) { return x.toLowerCase().localeCompare(y.toLowerCase()); }); if (bank.length <= CODES.length || mids.length < 2) break; mids.pop(); }
-    sec('match', 'Matching (1 point each)', 'Bubble the letter code of the term that matches each definition. Not every term is used.', shuffle(mids), {bank: bank});
-    var gmOK = function (it) { return it[1] === 'm' && !isTF(it) && !isMatch(it) && !/^Which pair/.test(it[2]); };
-    var gm = pickTest(f, 8, used, function (it) { return it[0] === 'miss' && gmOK(it); }); gm = gm.concat(pickTest(f, 20 - gm.length, used, function (it) { return it[0] === 'mix' && gmOK(it); })); gm = gm.concat(pickTest(f, 30 - gm.length, used, function (it) { return it[0] !== 'mix' && it[0] !== 'miss' && gmOK(it); }));
-    sec('mc', 'Multiple choice (1 point each)', 'Read all four choices before you answer.', shuffle(gm));
-    var gt = pickTest(f, 12, used, function (it) { return it[0] === 'mix' && isTF(it); }); gt = gt.concat(pickTest(f, 20 - gt.length, used, function (it) { return it[0] !== 'mix' && isTF(it); }));
-    sec('tf', 'True or false (1 point each)', 'Bubble A for True and B for False. One wrong word or number makes the whole statement false.', shuffle(gt));
+    // Dec 15 rebuild from the geography chat: real Ch 7/8 test items, predicted Ch 5-6 test, Ch 9 Lesson 2.
+    var isWB = function (it) { return /^Word bank: /.test(it[2]); };
+    var gmOK = function (it) { return it[1] === 'm' && !isTF(it) && !isWB(it); };
+    sec('mc', 'Multiple choice (1 point each)', 'Read all four choices before you answer. Watch for trap answers like Lake Superior.', shuffle(pickTest(f, 50, used, gmOK)));
+    sec('tf', 'True or false (1 point each)', 'Bubble A for True and B for False. One wrong word makes the whole statement false.', shuffle(pickTest(f, 20, used, isTF)));
+    sec('mc', 'Word bank (1 point each)', 'Pick the term that fills the blank.', shuffle(pickTest(f, 15, used, isWB)));
     t.wr = [0, 1, 2];
   } else {
     if (f.id === 'math') {
