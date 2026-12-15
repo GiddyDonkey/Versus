@@ -322,7 +322,9 @@ var ROUND = 15, GAP = 40;
 // From the science chat, Dec 14: skip element symbols; push the Saturday misses (potential energy, distillation,
 // mm vs cm, centripetal example, theory vs law, control vs constant, nationalities).
 var SKIPQ = {sci: [61, 62, 63, 64, 65, 200, 201, 333, 529, 530, 531, 532]};
-var PRIOQ = {sci: [473, 527, 528, 413, 15, 76, 77, 455, 85, 390, 476, 533]};
+var PRIOQ = {sci: [473, 527, 528, 413, 15, 76, 77, 455, 85, 390, 476, 533],
+  // English chat, Dec 14: Asher must master subordinate, deemed, instigated, ambiguous, eminent (vs imminent)
+  eng: [332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345]};
 function choiceOnly() { try { return localStorage.getItem('fp-choice') === '1'; } catch (e) { return false; } }
 function setChoiceOnly(v) { try { localStorage.setItem('fp-choice', v ? '1' : '0'); } catch (e) {} }
 function choiceBtn() { var on = choiceOnly(); return '<button type="button" data-choice' + (on ? ' class="pri"' : '') + '>' + (on ? 'Typed questions skipped · tap to bring them back' : 'Skip typed and writing questions') + '</button>'; }
