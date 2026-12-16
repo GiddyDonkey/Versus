@@ -325,6 +325,9 @@ var SKIPQ = {sci: [61, 62, 63, 64, 65, 200, 201, 333, 529, 530, 531, 532]};
 var PRIOQ = {sci: [473, 527, 528, 413, 15, 76, 77, 455, 85, 390, 476, 533],
   // English chat, Dec 14: Asher must master subordinate, deemed, instigated, ambiguous, eminent (vs imminent)
   eng: [332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345]};
+// English chat, Dec 15 evening: items from his class notes never drilled (tone vs mood, characterization, setting,
+// exposition, theme, imagery, suspense, second person, citations). Up to 8 of these open each round, before misses.
+var FIRSTQ = {eng: [346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 319]};
 function choiceOnly() { try { return localStorage.getItem('fp-choice') === '1'; } catch (e) { return false; } }
 function setChoiceOnly(v) { try { localStorage.setItem('fp-choice', v ? '1' : '0'); } catch (e) {} }
 function choiceBtn() { var on = choiceOnly(); return '<button type="button" data-choice' + (on ? ' class="pri"' : '') + '>' + (on ? 'Typed questions skipped · tap to bring them back' : 'Skip typed and writing questions') + '</button>'; }
@@ -340,6 +343,7 @@ function broadRound(f) {
   function ok(i) { return !used[i] && !skip[i] && !(co && typed(f, i)) && (log.at[i] == null || log.n - log.at[i] >= GAP); }
   function rank(i) { var l = last(f.id, i), today = S.today || laToday(); if (!l) return 0; if (!l[0]) return 9; if (!l[2]) return 1; return l[1] === today ? 4 : 2; }
   function add(i) { used[i] = 1; out.push(i); if (typed(f, i) && f.items[i][0] !== 'rules') nTyped++; }
+  shuffle((FIRSTQ[f.id] || []).filter(function (i) { return f.items[i] && ok(i); })).slice(0, 8).forEach(add);
   // up to 3 earlier misses, only once they have waited
   var miss = [];
   f.items.forEach(function (it, i) { var l = last(f.id, i); if (l && !l[0] && ok(i) && it[0] !== 'rules' && f.topics[it[0]] && (l[1] !== (S.today || laToday()) || log.n >= GAP)) miss.push(i); });
